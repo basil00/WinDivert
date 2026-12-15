@@ -3897,8 +3897,8 @@ static void windivert_network_classify(context_t context,
     }
 
     // STEP (2): Queue the first matching packet buffer_fst:
-    ok = windivert_queue_work(context, (PVOID)buffer_itr,
-        NET_BUFFER_DATA_LENGTH(buffer_itr), buffers, /*object=*/NULL, layer,
+    ok = windivert_queue_work(context, (PVOID)buffer_fst,
+        NET_BUFFER_DATA_LENGTH(buffer_fst), buffers, /*object=*/NULL, layer,
         (PVOID)network_data, /*event=*/WINDIVERT_EVENT_NETWORK_PACKET,
         flags, priority, ipv4, outbound, loopback, impostor, /*match=*/TRUE,
         timestamp);
