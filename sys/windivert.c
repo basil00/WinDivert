@@ -1,6 +1,6 @@
 /*
  * windivert.c
- * (C) 2022, all rights reserved,
+ * (C) 2026, all rights reserved,
  *
  * This file is part of WinDivert.
  *
@@ -1973,7 +1973,6 @@ extern VOID windivert_cleanup(IN WDFFILEOBJECT object)
     
     DEBUG("CLEANUP: cleaning up WinDivert context (context=%p)", context);
 
-    windivert_reflect_close_event(context);
     timestamp = KeQueryPerformanceCounter(NULL).QuadPart;
     
     KeAcquireInStackQueuedSpinLock(&context->lock, &lock_handle);
@@ -1987,6 +1986,9 @@ windivert_cleanup_error:
         return;
     }
     context->state = WINDIVERT_CONTEXT_STATE_CLOSING;
+    KeReleaseInStackQueuedSpinLock(&lock_handle);
+    windivert_reflect_close_event(context);
+    KeAcquireInStackQueuedSpinLock(&context->lock, &lock_handle);
     sniff_mode = ((context->flags & WINDIVERT_FLAG_SNIFF) != 0);
     forward = (context->layer == WINDIVERT_LAYER_NETWORK_FORWARD);
     while (!IsListEmpty(&context->flow_set))
@@ -5765,17 +5767,15 @@ static WINDIVERT_INLINE BOOL windivert_parse_headers(PNET_BUFFER buffer,
                     sizeof(WINDIVERT_TCPHDR), NULL, 1, 0);
                 if (tcp_header != NULL)
                 {
-                    if (tcp_header->HdrLength < 5)
+                    UINT tcp_header_len =
+                        tcp_header->HdrLength * sizeof(UINT32);
+                    if (tcp_header->HdrLength < 5 ||
+                        tcp_header_len > total_len - header_len)
                     {
                         tcp_header = NULL;
                     }
                     else
                     {
-                        UINT tcp_header_len =
-                            tcp_header->HdrLength * sizeof(UINT32);
-                        tcp_header_len =
-                            (header_len + tcp_header_len > total_len?
-                                total_len - header_len: tcp_header_len);
                         header_len += tcp_header_len;
                     }
                 }
@@ -6255,29 +6255,34 @@ static void windivert_reflect_close(void)
  */
 static void windivert_reflect_open_event(context_t context)
 {
-    KLOCK_QUEUE_HANDLE lock_handle;
+    KLOCK_QUEUE_HANDLE lock_handle, reflect_lock_handle;
     WDFOBJECT object;
     reflect_event_t reflect_event;
 
     KeAcquireInStackQueuedSpinLock(&context->lock, &lock_handle);
+    if (context->state != WINDIVERT_CONTEXT_STATE_OPEN)
+    {
+        KeReleaseInStackQueuedSpinLock(&lock_handle);
+        return;
+    }
     object = (WDFOBJECT)context->object;
     // To be released on the close event.  This ensures the context object
     // remains valid until the close event has been handled.
     WdfObjectReference(object);
     context->reflect.open = TRUE;
-    KeReleaseInStackQueuedSpinLock(&lock_handle);
 
     // Queue the event:
     reflect_event = &context->reflect.open_event;
     reflect_event->context = context;
     reflect_event->event   = WINDIVERT_EVENT_REFLECT_OPEN;
-    KeAcquireInStackQueuedSpinLock(&reflect_lock, &lock_handle);
+    KeAcquireInStackQueuedSpinLock(&reflect_lock, &reflect_lock_handle);
     InsertTailList(&reflect_event_queue, &reflect_event->entry);
     if (!reflect_worker_queued)
     {
         WdfWorkItemEnqueue(reflect_worker);
         reflect_worker_queued = TRUE;
     }
+    KeReleaseInStackQueuedSpinLock(&reflect_lock_handle);
     KeReleaseInStackQueuedSpinLock(&lock_handle);
 }
 

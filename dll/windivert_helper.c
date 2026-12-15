@@ -1,6 +1,6 @@
 /*
  * windivert_helper.c
- * (C) 2021, all rights reserved,
+ * (C) 2026, all rights reserved,
  *
  * This file is part of WinDivert.
  *
@@ -1310,8 +1310,8 @@ static PEXPR WinDivertParseTest(HANDLE pool, TOKEN *toks, UINT *i, PERROR error)
             {
                 idx *= size;
             }
-            if ((!neg && idx > UINT16_MAX - size) ||
-                (neg && idx > UINT16_MAX) || (neg && idx < size))
+            if ((!neg && idx > WINDIVERT_MTU_MAX - size) ||
+                (neg && idx > WINDIVERT_MTU_MAX) || (neg && idx < size))
             {
                 *error = MAKE_ERROR(WINDIVERT_ERROR_INDEX_OOB, toks[*i].pos);
                 return NULL;
@@ -2878,7 +2878,7 @@ static BOOL WinDivertDeserializeTest(PWINDIVERT_STREAM stream,
             {
                 return FALSE;
             }
-            filter->arg[1] = (UINT32)((INT)val - UINT16_MAX);
+            filter->arg[1] = val - (UINT32)UINT16_MAX;
             filter->arg[2] = filter->arg[3] = 0;
             break;
         default:

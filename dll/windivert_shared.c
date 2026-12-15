@@ -1,6 +1,6 @@
 /*
  * windivert_shared.c
- * (C) 2019, all rights reserved,
+ * (C) 2026, all rights reserved,
  *
  * This file is part of WinDivert.
  *
@@ -414,6 +414,11 @@ static BOOL WinDivertHelperParsePacketEx(const VOID *pPacket, UINT packetLen,
                 return FALSE;
             }
             protocol   = ipv6_header->NextHdr;
+            if (ipv6_header->Length == 0 && protocol == IPPROTO_HOPOPTS)
+            {
+                // IPv6 jumbograms are unsupported.
+                return FALSE;
+            }
             total_len  = (UINT)ntohs(ipv6_header->Length) +
                 sizeof(WINDIVERT_IPV6HDR);
             packet_len = (total_len < packetLen? total_len: packetLen);
@@ -483,7 +488,11 @@ static BOOL WinDivertHelperParsePacketEx(const VOID *pPacket, UINT packetLen,
                 goto WinDivertHelperParsePacketExit;
             }
             header_len = tcp_header->HdrLength * sizeof(UINT32);
-            header_len = (header_len > data_len? data_len: header_len);
+            if (header_len > data_len)
+            {
+                tcp_header = NULL;
+                goto WinDivertHelperParsePacketExit;
+            }
             break;
 
         case IPPROTO_UDP:
