@@ -1,6 +1,6 @@
 /*
  * windivert.c
- * (C) 2019, all rights reserved,
+ * (C) 2026, all rights reserved,
  *
  * This file is part of WinDivert.
  *
@@ -313,6 +313,9 @@ static BOOLEAN WinDivertDriverInstall(VOID)
         case WAIT_OBJECT_0: case WAIT_ABANDONED:
             break;
         default:
+            err = GetLastError();
+            CloseHandle(mutex);
+            SetLastError(err);
             return FALSE;
     }
 
@@ -477,6 +480,11 @@ HANDLE WinDivertOpen(const char *filter, WINDIVERT_LAYER layer, INT16 priority,
     }
 
     // Parameter checking:
+    if (filter == NULL)
+    {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return INVALID_HANDLE_VALUE;
+    }
     switch (layer)
     {
         case WINDIVERT_LAYER_NETWORK:
@@ -507,22 +515,22 @@ HANDLE WinDivertOpen(const char *filter, WINDIVERT_LAYER layer, INT16 priority,
         WINDIVERT_MAX_POOL_SIZE);
     if (pool == NULL)
     {
-        return FALSE;
+        return INVALID_HANDLE_VALUE;
     }
     object = HeapAlloc(pool, 0,
         WINDIVERT_FILTER_MAXLEN * sizeof(WINDIVERT_FILTER));
     if (object == NULL)
     {
-        err = GetLastError();
         HeapDestroy(pool);
-        SetLastError(err);
-        return FALSE;
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return INVALID_HANDLE_VALUE;
     }
     comp_err = WinDivertCompileFilter(filter, pool, layer, object, &obj_len);
     if (IS_ERROR(comp_err))
     {
         HeapDestroy(pool);
-        SetLastError(ERROR_INVALID_PARAMETER);
+        SetLastError(GET_CODE(comp_err) == WINDIVERT_ERROR_NO_MEMORY?
+            ERROR_NOT_ENOUGH_MEMORY: ERROR_INVALID_PARAMETER);
         return INVALID_HANDLE_VALUE;
     }
     filter_flags = WinDivertAnalyzeFilter(layer, object, obj_len);

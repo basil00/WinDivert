@@ -260,7 +260,7 @@ static BOOL WinDivertCondExecFilter(PWINDIVERT_FILTER filter, UINT length,
 static int WinDivertCompare128(BOOL neg_a, const UINT32 *a, BOOL neg_b,
     const UINT32 *b, BOOL big);
 static BOOL WinDivertDeserializeFilter(PWINDIVERT_STREAM stream,
-    PWINDIVERT_FILTER filter, UINT *length);
+    WINDIVERT_LAYER layer, PWINDIVERT_FILTER filter, UINT *length);
 static void WinDivertFormatExpr(PWINDIVERT_STREAM stream, PEXPR expr,
     WINDIVERT_LAYER layer, BOOL top_level, BOOL and);
 
@@ -893,7 +893,7 @@ static ERROR WinDivertTokenizeFilter(const char *filter, WINDIVERT_LAYER layer,
             // Check for 'b':
             if (token[0] == 'b' && token[1] == '\0')
             {
-                tokens[tp].kind = TOKEN_BYTES;
+                tokens[tp++].kind = TOKEN_BYTES;
                 continue;
             }
 
@@ -2339,7 +2339,7 @@ static ERROR WinDivertCompileFilter(const char *filter, HANDLE pool,
         stream.max      = UINT_MAX;
         stream.overflow = FALSE;
 
-        if (!WinDivertDeserializeFilter(&stream, object, obj_len))
+        if (!WinDivertDeserializeFilter(&stream, layer, object, obj_len))
         {
             SetLastError(ERROR_INVALID_PARAMETER);
             return MAKE_ERROR(WINDIVERT_ERROR_BAD_OBJECT, 0);
@@ -2935,10 +2935,15 @@ static BOOL WinDivertDeserializeFilterHeader(PWINDIVERT_STREAM stream,
  * Deserialize a filter.
  */
 static BOOL WinDivertDeserializeFilter(PWINDIVERT_STREAM stream,
-    PWINDIVERT_FILTER filter, UINT *length)
+    WINDIVERT_LAYER layer, PWINDIVERT_FILTER filter, UINT *length)
 {
-    UINT i;
+    WINDIVERT_FILTER local_test;
+    UINT i, local_length;
 
+    if (length == NULL)
+    {
+        length = &local_length;
+    }
     if (!WinDivertDeserializeFilterHeader(stream, length))
     {
         return FALSE;
@@ -2946,28 +2951,30 @@ static BOOL WinDivertDeserializeFilter(PWINDIVERT_STREAM stream,
 
     for (i = 0; i < *length; i++)
     {
-        if (!WinDivertDeserializeTest(stream, filter + i))
+        PWINDIVERT_FILTER test = (filter != NULL? filter + i: &local_test);
+        if (!WinDivertDeserializeTest(stream, test) ||
+                !WinDivertValidateField(layer, test->field))
         {
             return FALSE;
         }
-        switch (filter[i].success)
+        switch (test->success)
         {
             case WINDIVERT_FILTER_RESULT_ACCEPT:
             case WINDIVERT_FILTER_RESULT_REJECT:
                 break;
             default:
-                if (filter[i].success <= i || filter[i].success >= *length)
+                if (test->success <= i || test->success >= *length)
                 {
                     return FALSE;
                 }
         }
-        switch (filter[i].failure)
+        switch (test->failure)
         {
             case WINDIVERT_FILTER_RESULT_ACCEPT:
             case WINDIVERT_FILTER_RESULT_REJECT:
                 break;
             default:
-                if (filter[i].failure <= i || filter[i].failure >= *length)
+                if (test->failure <= i || test->failure >= *length)
                 {
                     return FALSE;
                 }
