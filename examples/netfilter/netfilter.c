@@ -131,8 +131,7 @@ int __cdecl main(int argc, char **argv)
 
     TCPV6PACKET resetv6_0;
     PTCPV6PACKET resetv6 = &resetv6_0;
-    UINT8 dnrv6_0[sizeof(ICMPV6PACKET) + sizeof(WINDIVERT_IPV6HDR) +
-        sizeof(WINDIVERT_TCPHDR)];
+    UINT8 dnrv6_0[1280];     // IPv6 minimum MTU.
     PICMPV6PACKET dnrv6 = (PICMPV6PACKET)dnrv6_0;
 
     // Check arguments.
@@ -165,8 +164,6 @@ int __cdecl main(int argc, char **argv)
     resetv6->tcp.Rst = 1;
     resetv6->tcp.Ack = 1;
     PacketIpv6Icmpv6Init(dnrv6);
-    dnrv6->ipv6.Length = htons(sizeof(WINDIVERT_ICMPV6HDR) + 4 +
-        sizeof(WINDIVERT_IPV6HDR) + sizeof(WINDIVERT_TCPHDR));
     dnrv6->icmpv6.Type = 1;     // Destination not reachable.
     dnrv6->icmpv6.Code = 4;     // Port not reachable.
 
@@ -201,10 +198,9 @@ int __cdecl main(int argc, char **argv)
         }
        
         // Print info about the matching packet.
-        WinDivertHelperParsePacket(packet, packet_len, &ip_header, &ipv6_header,
-            NULL, &icmp_header, &icmpv6_header, &tcp_header, &udp_header, NULL,
-            &payload_len, NULL, NULL);
-        if (ip_header == NULL && ipv6_header == NULL)
+        if (!WinDivertHelperParsePacket(packet, packet_len, &ip_header,
+                &ipv6_header, NULL, &icmp_header, &icmpv6_header, &tcp_header,
+                &udp_header, NULL, &payload_len, NULL, NULL))
         {
             continue;
         }
@@ -354,10 +350,16 @@ int __cdecl main(int argc, char **argv)
         
             if (ipv6_header != NULL)
             {
-                UINT icmpv6_length = sizeof(WINDIVERT_IPV6HDR) +
-                    sizeof(WINDIVERT_TCPHDR);
-                memcpy(dnrv6->data, ipv6_header, icmpv6_length);
-                icmpv6_length += sizeof(ICMPV6PACKET);
+                UINT quote_len = sizeof(WINDIVERT_IPV6HDR) +
+                    ntohs(ipv6_header->Length);
+                UINT max_quote_len = sizeof(dnrv6_0) - sizeof(ICMPV6PACKET);
+                UINT icmpv6_length;
+                quote_len = (quote_len < max_quote_len?
+                    quote_len: max_quote_len);
+                memcpy(dnrv6->data, ipv6_header, quote_len);
+                icmpv6_length = sizeof(ICMPV6PACKET) + quote_len;
+                dnrv6->ipv6.Length = htons((UINT16)(icmpv6_length -
+                    sizeof(WINDIVERT_IPV6HDR)));
                 memcpy(dnrv6->ipv6.SrcAddr, ipv6_header->DstAddr,
                     sizeof(dnrv6->ipv6.SrcAddr));
                 memcpy(dnrv6->ipv6.DstAddr, ipv6_header->SrcAddr,

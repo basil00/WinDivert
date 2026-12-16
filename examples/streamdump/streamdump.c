@@ -154,7 +154,7 @@ int __cdecl main(int argc, char **argv)
 
     // Divert all traffic to/from `port', `proxy_port' and `alt_port'.
     r = snprintf(filter, sizeof(filter),
-        "tcp and "
+        "ip and tcp and "
         "(tcp.DstPort == %d or tcp.DstPort == %d or tcp.DstPort == %d or "
          "tcp.SrcPort == %d or tcp.SrcPort == %d or tcp.SrcPort == %d)",
         port, proxy_port, alt_port, port, proxy_port, alt_port);
@@ -193,9 +193,9 @@ int __cdecl main(int argc, char **argv)
             continue;
         }
 
-        WinDivertHelperParsePacket(packet, packet_len, &ip_header, NULL, NULL,
-            NULL, NULL, &tcp_header, NULL, NULL, NULL, NULL, NULL);
-        if (ip_header == NULL || tcp_header == NULL)
+        if (!WinDivertHelperParsePacket(packet, packet_len, &ip_header, NULL,
+                NULL, NULL, NULL, &tcp_header, NULL, NULL, NULL, NULL, NULL) ||
+                ip_header == NULL || tcp_header == NULL)
         {
             warning("failed to parse packet (%d)", GetLastError());
             continue;

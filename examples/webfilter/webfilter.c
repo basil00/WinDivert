@@ -508,6 +508,10 @@ static BOOL BlackListPayloadMatch(PBLACKLIST blacklist, char *data, UINT16 len)
 
     for (j = 0; i < len && data[i] != ' '; j++, i++)
     {
+        if (j >= sizeof(uri) - 1)
+        {
+            return FALSE;
+        }
         uri[j] = data[i];
     }
     uri[j] = '\0';
@@ -524,6 +528,10 @@ static BOOL BlackListPayloadMatch(PBLACKLIST blacklist, char *data, UINT16 len)
 
     for (j = 0; i < len && data[i] != '\r'; j++, i++)
     {
+        if (j >= sizeof(domain) - 1)
+        {
+            return FALSE;
+        }
         domain[j] = data[i];
     }
     if (i >= len)
