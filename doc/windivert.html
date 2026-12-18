@@ -159,6 +159,12 @@ This will the user-mode library and sample programs which will be placed
 in the <code>install\MINGW</code> subdirectory.</li>
 </ol>
 <p>
+The <code>mingw-build.sh</code> script also builds the ARM64 version if an
+<code>aarch64-w64-mingw32</code> cross-compiler is installed (for example,
+llvm-mingw).
+Otherwise, the script skips the ARM64 version.
+</p>
+<p>
 The generated <code>WinDivert.dll</code>/<code>WinDivert.lib</code> files
 should be compatible with all major compilers, including both MinGW and
 Visual Studio.

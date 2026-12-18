@@ -37,7 +37,7 @@
 
 set -e
 
-ENVS="i686-w64-mingw32 x86_64-w64-mingw32"
+ENVS="i686-w64-mingw32 x86_64-w64-mingw32 aarch64-w64-mingw32"
 
 if [ "$1" = "debug" ]
 then
@@ -51,8 +51,13 @@ do
         CPU=i386
         BITS=32
         MANGLE=_
-    else
+    elif [ $ENV = "x86_64-w64-mingw32" ]
+    then
         CPU=amd64
+        BITS=64
+        MANGLE=
+    else
+        CPU=arm64
         BITS=64
         MANGLE=
     fi
@@ -79,9 +84,9 @@ do
             dll/windivert.o dll/windivert.def -nostdlib $CLIBS
         $STRIP "install/MINGW/$CPU/WinDivert.dll"
         echo "\tbuild install/MINGW/$CPU/WinDivert.lib..."
-        $DLLTOOL --dllname install/MINGW/$CPU/WinDivert.dll \
-            --def dll/windivert.def \
-            --output-lib install/MINGW/$CPU/WinDivert.lib 2>/dev/null
+        $DLLTOOL -D install/MINGW/$CPU/WinDivert.dll \
+            -d dll/windivert.def \
+            -l install/MINGW/$CPU/WinDivert.lib 2>/dev/null
         echo "\tbuild install/MINGW/$CPU/netdump.exe..."
         $CC -s -O2 -Iinclude/ examples/netdump/netdump.c \
             -o "install/MINGW/$CPU/netdump.exe" -lWinDivert \
