@@ -129,6 +129,21 @@ This will build the <code>install\WDDK\i386\WinDivert32.sys</code> driver.</li>
 <code>install\WDDK\amd64\WinDivert64.sys</code> driver.</li>
 </ol>
 <p>
+To build WinDivert for ARM64 (the driver, the user-mode library, and the
+sample programs):
+</p>
+<ol>
+<li> Install Visual Studio with the ARM64 build tools, and a Windows Driver
+Kit version that supports ARM64.</li>
+<li> Open a <i>Developer Command Prompt</i> console.</li>
+<li> In the WinDivert package root directory, run the command:
+<pre>
+msvc-build.bat
+</pre>
+This will build the ARM64 version of WinDivert which will be placed in the
+<code>install\MSVC\arm64</code> subdirectory.</li>
+</ol>
+<p>
 To build the WinDivert user-mode library (<code>WinDivert.dll</code>) and sample
 programs:
 </p>
@@ -143,6 +158,12 @@ sh mingw-build.sh
 This will the user-mode library and sample programs which will be placed
 in the <code>install\MINGW</code> subdirectory.</li>
 </ol>
+<p>
+The <code>mingw-build.sh</code> script also builds the ARM64 version if an
+<code>aarch64-w64-mingw32</code> cross-compiler is installed (for example,
+llvm-mingw).
+Otherwise, the script skips the ARM64 version.
+</p>
 <p>
 The generated <code>WinDivert.dll</code>/<code>WinDivert.lib</code> files
 should be compatible with all major compilers, including both MinGW and
@@ -216,8 +237,29 @@ Both 32-bit and 64-bit Windows
     and <code>WinDivert64.sys</code>
 </td>
 </tr>
+<tr>
+<td>
+ARM64
+</td>
+<td>
+ARM64 Windows only
+</td>
+<td>
+<code>WinDivert.dll</code> (ARM64 version) and <code>WinDivert64.sys</code>
+    (ARM64 version)
+</td>
+</tr>
 </table>
 </center>
+<p>
+Note that the ARM64 version of the driver is also named
+<code>WinDivert64.sys</code>.
+On ARM64 Windows, 32-bit and 64-bit (x64) applications run under emulation,
+but the driver must be native.
+Such applications therefore require the ARM64 version of
+<code>WinDivert64.sys</code>, together with the 32-bit or 64-bit version of
+<code>WinDivert.dll</code>.
+</p>
 <p>
 The WinDivert driver is automatically (and silently) installed on demand
 whenever your application calls

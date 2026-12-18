@@ -43,3 +43,7 @@ CC=x86_64-w64-mingw32-gcc
 $CC -fno-ident -s -O2 -I../include/ test.c -o ../install/MINGW/amd64/test.exe \
     -lWinDivert -L"../install/MINGW/amd64/"
 
+CC=aarch64-w64-mingw32-gcc
+$CC -fno-ident -s -O2 -I../include/ test.c -o ../install/MINGW/arm64/test.exe \
+    -lWinDivert -L"../install/MINGW/arm64/"
+
