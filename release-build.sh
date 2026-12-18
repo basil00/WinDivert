@@ -57,6 +57,12 @@ then
     WINDIVERT64_SYS=$3
 fi
 
+WINDIVERTARM64_SYS=install/$TARGET/arm64/WinDivert64.sys
+if [ $# -ge 4 ]
+then
+    WINDIVERTARM64_SYS=$4
+fi
+
 VERSION=`cat ./VERSION`
 NAME=WinDivert-$VERSION
 
@@ -152,6 +158,42 @@ then
     cp install/$TARGET/amd64/test.exe $INSTALL/x64
 else
     echo "\tWARNING: skipping missing AMD64 build..."
+fi
+if [ -d "install/$TARGET/arm64" ]
+then
+    echo "\tmake $INSTALL/arm64..."
+    mkdir -p $INSTALL/arm64
+    echo "\tcopy $INSTALL/arm64/WinDivert64.sys..."
+    cp "$WINDIVERTARM64_SYS" $INSTALL/arm64
+    if ! grep "DigiCert High Assurance EV Root" \
+        $INSTALL/arm64/WinDivert64.sys 2>&1 >/dev/null
+    then
+        echo "\t\033[33mWARNING\033[0m: unsigned WinDivert64.sys..."
+    fi
+    echo "\tcopy $INSTALL/arm64/WinDivert.lib..."
+    cp install/$TARGET/arm64/WinDivert.lib $INSTALL/arm64
+    echo "\tcopy $INSTALL/arm64/WinDivert.dll..."
+    cp install/$TARGET/arm64/WinDivert.dll $INSTALL/arm64
+    echo "\tcopy $INSTALL/arm64/netdump.exe..."
+    cp install/$TARGET/arm64/netdump.exe $INSTALL/arm64
+    echo "\tcopy $INSTALL/arm64/netfilter.exe..."
+    cp install/$TARGET/arm64/netfilter.exe $INSTALL/arm64
+    echo "\tcopy $INSTALL/arm64/passthru.exe..."
+    cp install/$TARGET/arm64/passthru.exe $INSTALL/arm64
+    echo "\tcopy $INSTALL/arm64/webfilter.exe..."
+    cp install/$TARGET/arm64/webfilter.exe $INSTALL/arm64
+    echo "\tcopy $INSTALL/arm64/streamdump.exe..."
+    cp install/$TARGET/arm64/streamdump.exe $INSTALL/arm64
+    echo "\tcopy $INSTALL/arm64/flowtrack.exe..."
+    cp install/$TARGET/arm64/flowtrack.exe $INSTALL/arm64
+    echo "\tcopy $INSTALL/arm64/socketdump.exe..."
+    cp install/$TARGET/arm64/socketdump.exe $INSTALL/arm64
+    echo "\tcopy $INSTALL/arm64/windivertctl.exe..."
+    cp install/$TARGET/arm64/windivertctl.exe $INSTALL/arm64
+    echo "\tcopy $INSTALL/arm64/test.exe..."
+    cp install/$TARGET/arm64/test.exe $INSTALL/arm64
+else
+    echo "\tWARNING: skipping missing ARM64 build..."
 fi
 PACKAGE=$NAME$LABEL.zip
 echo "\tbuilding $PACKAGE..."
