@@ -476,8 +476,8 @@ static void windivert_queue_packet(context_t context, packet_t packet);
 static NTSTATUS windivert_inject_packet(packet_t packet);
 static void windivert_free_packet(packet_t packet);
 static BOOL windivert_copy_data(PNET_BUFFER buffer, PVOID data, UINT size);
-static BOOL windivert_get_data(PNET_BUFFER buffer, UINT length, INT min,
-    INT max, INT idx, PVOID data, UINT size);
+static BOOL windivert_get_data(PNET_BUFFER buffer, UINT length, UINT min,
+    UINT max, INT idx, PVOID data, UINT size);
 static BOOL windivert_parse_headers(PNET_BUFFER buffer, BOOL ipv4,
     BOOL *fragment_ptr, PWINDIVERT_IPHDR *ip_header_ptr,
     PWINDIVERT_IPV6HDR *ipv6_header_ptr, PWINDIVERT_ICMPHDR *icmp_header_ptr,
@@ -5551,26 +5551,25 @@ static BOOL windivert_copy_data(PNET_BUFFER buffer, PVOID data, UINT size)
 /*
  * Lookup packet/payload data at given index.
  */
-static BOOL windivert_get_data(PNET_BUFFER buffer, UINT length, INT min,
-    INT max, INT idx, PVOID data, UINT size)
+static BOOL windivert_get_data(PNET_BUFFER buffer, UINT length, UINT min,
+    UINT max, INT idx, PVOID data, UINT size)
 {
+    INT64 offset = (INT64)idx + (idx < 0? max: min);
     BOOL success;
-    UNREFERENCED_PARAMETER(length);
 
-    idx += (idx < 0? max: min);
-    if (idx < min || idx > (max - (INT)size))
+    if (max > length || offset < min || offset > (INT64)max - size)
     {
         return FALSE;       // OOB
     }
 
-    if (idx > 0)
+    if (offset > 0)
     {
-        NdisAdvanceNetBufferDataStart(buffer, idx, FALSE, NULL);
+        NdisAdvanceNetBufferDataStart(buffer, (UINT)offset, FALSE, NULL);
     }
     success = windivert_copy_data(buffer, data, size);
-    if (idx > 0)
+    if (offset > 0)
     {
-        (VOID)NdisRetreatNetBufferDataStart(buffer, idx, 0, NULL);
+        (VOID)NdisRetreatNetBufferDataStart(buffer, (UINT)offset, 0, NULL);
     }
     return success;
 }

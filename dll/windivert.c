@@ -122,8 +122,8 @@ void *memset(void *dst, int c, size_t n)
 /*
  * Filter interpreter config.
  */
-static BOOL WinDivertGetData(const VOID *packet, UINT packet_len, INT min,
-    INT max, INT idx, PVOID data, UINT size);
+static BOOL WinDivertGetData(const VOID *packet, UINT packet_len, UINT min,
+    UINT max, INT idx, PVOID data, UINT size);
 #define WINDIVERT_GET_DATA(packet, packet_len, min, max, index, data, size) \
     WinDivertGetData((packet), (packet_len), (min), (max), (index), (data), \
         (size))

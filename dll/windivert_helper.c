@@ -2498,16 +2498,16 @@ BOOL WinDivertHelperCompileFilter(const char *filter_str, WINDIVERT_LAYER layer,
 /*
  * Get packet/payload data.
  */
-static BOOL WinDivertGetData(const VOID *packet, UINT packet_len, INT min,
-    INT max, INT idx, PVOID data, UINT size)
+static BOOL WinDivertGetData(const VOID *packet, UINT packet_len, UINT min,
+    UINT max, INT idx, PVOID data, UINT size)
 {
-    idx += (idx < 0? max: min);
-    if (idx < min || idx > (max - (INT)size))
+    INT64 offset = (INT64)idx + (idx < 0? max: min);
+    if (max > packet_len || offset < min || offset > (INT64)max - size)
     {
         return FALSE;
     }
 
-    memcpy(data, (UINT8 *)packet + idx, size);
+    memcpy(data, (const UINT8 *)packet + (UINT)offset, size);
     return TRUE;
 }
 

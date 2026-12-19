@@ -1116,7 +1116,8 @@ static WINDIVERT_INLINE int WinDivertExecuteFilter(
                 case WINDIVERT_FILTER_FIELD_TIMESTAMP:
                     big = TRUE;
                     neg = (timestamp < 0);
-                    val64.QuadPart = (UINT64)(neg? -timestamp: timestamp);
+                    val64.QuadPart =
+                        (neg? 0 - (UINT64)timestamp: (UINT64)timestamp);
                     val[0] = (UINT32)val64.LowPart;
                     val[1] = (UINT32)val64.HighPart;
                     val[2] = val[3] = 0;
@@ -1136,40 +1137,58 @@ static WINDIVERT_INLINE int WinDivertExecuteFilter(
                     result = WINDIVERT_GET_DATA(packet, packet_len, 0,
                         packet_len, (INT)filter[ip].arg[1], &data8,
                         sizeof(data8));
-                    val[0] = (UINT32)data8;
+                    if (result)
+                    {
+                        val[0] = (UINT32)data8;
+                    }
                     break;
                 case WINDIVERT_FILTER_FIELD_PACKET16:
                     result = WINDIVERT_GET_DATA(packet, packet_len, 0,
                         packet_len, (INT)filter[ip].arg[1], &data16,
                         sizeof(data16));
-                    val[0] = (UINT32)ntohs(data16);
+                    if (result)
+                    {
+                        val[0] = (UINT32)ntohs(data16);
+                    }
                     break;
                 case WINDIVERT_FILTER_FIELD_PACKET32:
                     result = WINDIVERT_GET_DATA(packet, packet_len, 0,
                         packet_len, (INT)filter[ip].arg[1], &data32,
                         sizeof(data32));
-                    val[0] = ntohl(data32);
+                    if (result)
+                    {
+                        val[0] = ntohl(data32);
+                    }
                     break;
                 case WINDIVERT_FILTER_FIELD_TCP_PAYLOAD:
                 case WINDIVERT_FILTER_FIELD_UDP_PAYLOAD:
                     result = WINDIVERT_GET_DATA(packet, packet_len,
                         header_len, header_len + payload_len,
                         (INT)filter[ip].arg[1], &data8, sizeof(data8));
-                    val[0] = (UINT32)data8;
+                    if (result)
+                    {
+                        val[0] = (UINT32)data8;
+                    }
                     break;
                 case WINDIVERT_FILTER_FIELD_TCP_PAYLOAD16:
                 case WINDIVERT_FILTER_FIELD_UDP_PAYLOAD16:
                     result = WINDIVERT_GET_DATA(packet, packet_len,
                         header_len, header_len + payload_len,
                         (INT)filter[ip].arg[1], &data16, sizeof(data16));
-                    val[0] = (UINT32)ntohs(data16);
+                    if (result)
+                    {
+                        val[0] = (UINT32)ntohs(data16);
+                    }
                     break;
                 case WINDIVERT_FILTER_FIELD_TCP_PAYLOAD32:
                 case WINDIVERT_FILTER_FIELD_UDP_PAYLOAD32:
                     result = WINDIVERT_GET_DATA(packet, packet_len,
                         header_len, header_len + payload_len,
                         (INT)filter[ip].arg[1], &data32, sizeof(data32));
-                    val[0] = ntohl(data32);
+                    if (result)
+                    {
+                        val[0] = ntohl(data32);
+                    }
                     break;
                 case WINDIVERT_FILTER_FIELD_INBOUND:
                     val[0] = (UINT32)!outbound;
