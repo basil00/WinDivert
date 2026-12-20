@@ -5530,19 +5530,18 @@ static BOOL windivert_copy_data(PNET_BUFFER buffer, PVOID data, UINT size)
     PVOID ptr;
 
     ptr = NdisGetDataBuffer(buffer, size, NULL, 1, 0);
-    if (ptr != NULL)
+    if (ptr == NULL)
     {
-        // Contiguous (common) case:
-        RtlCopyMemory(data, ptr, size);
-    }
-    else
-    {
-        // Non-contigious case:
+        // Retry with storage. NDIS may still return a direct pointer.
         ptr = NdisGetDataBuffer(buffer, size, data, 1, 0);
         if (ptr == NULL)
         {
             return FALSE;
         }
+    }
+    if (ptr != data)
+    {
+        RtlCopyMemory(data, ptr, size);
     }
 
     return TRUE;
