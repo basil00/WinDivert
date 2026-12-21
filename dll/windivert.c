@@ -36,6 +36,11 @@
 #define UNICODE
 #endif
 
+#if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0A00
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
+
 #include <winsock2.h>
 #include <windows.h>
 #include <winioctl.h>
@@ -53,6 +58,7 @@
 #define WINDIVERT_DRIVER_NAME           L"WinDivert"
 #define WINDIVERT_DRIVER32_SYS          L"\\" WINDIVERT_DRIVER_NAME L"32.sys"
 #define WINDIVERT_DRIVER64_SYS          L"\\" WINDIVERT_DRIVER_NAME L"64.sys"
+#define WINDIVERT_DRIVERARM64_SYS       L"\\" WINDIVERT_DRIVER_NAME L"ARM64.sys"
 #define WINDIVERT_VERSION_MAJOR_MIN     2
 
 #ifndef ERROR_DRIVER_FAILED_PRIOR_UNLOAD
@@ -144,7 +150,6 @@ static BOOL WinDivertGetData(const VOID *packet, UINT packet_len, UINT min,
 /*
  * Prototypes.
  */
-static BOOLEAN WinDivertUse32Bit(void);
 static BOOLEAN WinDivertGetDriverFileName(LPWSTR sys_str);
 static BOOLEAN WinDivertDriverInstall(VOID);
 
@@ -209,22 +214,29 @@ BOOL APIENTRY WinDivertDllEntry(HANDLE module0, DWORD reason, LPVOID reserved)
 }
 
 /*
- * Test if we should use the 32-bit or 64-bit driver.
+ * Select the driver for the native system architecture.
  */
-static BOOLEAN WinDivertUse32Bit(void)
+static const wchar_t *WinDivertGetDriverSuffix(void)
 {
-    BOOL is_wow64;
+    USHORT process_machine, native_machine;
 
-    if (sizeof(void *) == sizeof(UINT64))
+    if (!IsWow64Process2(GetCurrentProcess(), &process_machine,
+            &native_machine))
     {
-        return FALSE;
+        return NULL;
     }
-    if (!IsWow64Process(GetCurrentProcess(), &is_wow64))
+    switch (native_machine)
     {
-        // Just guess:
-        return FALSE;
+        case IMAGE_FILE_MACHINE_I386:
+            return WINDIVERT_DRIVER32_SYS;
+        case IMAGE_FILE_MACHINE_AMD64:
+            return WINDIVERT_DRIVER64_SYS;
+        case IMAGE_FILE_MACHINE_ARM64:
+            return WINDIVERT_DRIVERARM64_SYS;
+        default:
+            SetLastError(ERROR_NOT_SUPPORTED);
+            return NULL;
     }
-    return (is_wow64? FALSE: TRUE);
 }
 
 /*
@@ -232,42 +244,31 @@ static BOOLEAN WinDivertUse32Bit(void)
  */
 static BOOLEAN WinDivertGetDriverFileName(LPWSTR sys_str)
 {
-    size_t dir_len, sys_len;
-    BOOLEAN is_32bit;
+    const wchar_t *suffix;
+    size_t len;
 
-    is_32bit = WinDivertUse32Bit();
-
-    if (is_32bit)
-    {
-        if (!WinDivertStrLen(WINDIVERT_DRIVER32_SYS, MAX_PATH, &sys_len))
-        {
-            SetLastError(ERROR_BAD_PATHNAME);
-            return FALSE;
-        }
-    }
-    else
-    {
-        if (!WinDivertStrLen(WINDIVERT_DRIVER64_SYS, MAX_PATH, &sys_len))
-        {
-            SetLastError(ERROR_BAD_PATHNAME);
-            return FALSE;
-        }
-    }
-
-    dir_len = (size_t)GetModuleFileName(module, sys_str, MAX_PATH);
-    if (dir_len == 0)
+    suffix = WinDivertGetDriverSuffix();
+    if (suffix == NULL)
     {
         return FALSE;
     }
-    for (; dir_len > 0 && sys_str[dir_len] != L'\\'; dir_len--)
-        ;
-    if (sys_str[dir_len] != L'\\' || dir_len + sys_len + 1 >= MAX_PATH)
+
+    len = (size_t)GetModuleFileName(module, sys_str, MAX_PATH);
+    if (len == 0)
+    {
+        return FALSE;
+    }
+    if (len >= MAX_PATH)
     {
         SetLastError(ERROR_BAD_PATHNAME);
         return FALSE;
     }
-    if (!WinDivertStrCpy(sys_str + dir_len, MAX_PATH-dir_len-1,
-            (is_32bit? WINDIVERT_DRIVER32_SYS: WINDIVERT_DRIVER64_SYS)))
+    while (len > 0 && sys_str[len - 1] != L'\\')
+    {
+        len--;
+    }
+    if (len == 0 || !WinDivertStrCpy(sys_str + len - 1, MAX_PATH - len,
+            suffix))
     {
         SetLastError(ERROR_BAD_PATHNAME);
         return FALSE;

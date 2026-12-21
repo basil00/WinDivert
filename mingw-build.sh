@@ -49,16 +49,16 @@ do
     if [ $ENV = "i686-w64-mingw32" ]
     then
         CPU=i386
-        BITS=32
+        DRIVER=WinDivert32.sys
         MANGLE=_
     elif [ $ENV = "x86_64-w64-mingw32" ]
     then
         CPU=amd64
-        BITS=64
+        DRIVER=WinDivert64.sys
         MANGLE=
     else
         CPU=arm64
-        BITS=64
+        DRIVER=WinDivertARM64.sys
         MANGLE=
     fi
     HAVE_SYS=yes
@@ -125,8 +125,8 @@ do
             -L"install/MINGW/$CPU/"
         if [ $HAVE_SYS = yes ]
         then
-            echo "\tcopy install/MINGW/$CPU/WinDivert$BITS.sys..."
-            cp install/MSVC/$CPU/WinDivert$BITS.sys install/MINGW/$CPU
+            echo "\tcopy install/MINGW/$CPU/$DRIVER..."
+            cp install/MSVC/$CPU/$DRIVER install/MINGW/$CPU
         fi
     else
         echo "WARNING: $CC not found"

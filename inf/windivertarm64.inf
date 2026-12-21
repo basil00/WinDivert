@@ -11,7 +11,7 @@ PnpLockdown = 1
 1 = %DiskName%
 
 [SourceDisksFiles]
-WinDivert64.sys = 1
+WinDivertARM64.sys = 1
 
 [DestinationDirs]
 DefaultDestDir = 12 ; %windir%\system32\drivers
@@ -25,7 +25,7 @@ CopyFiles = WinDivertCalloutDriver.DriverFiles
 AddService = %ServiceName%,,WinDivertCalloutDriver.Service
 
 [WinDivertCalloutDriver.DriverFiles]
-WinDivert64.sys,,,0x00000040 ; COPYFLG_OVERWRITE_OLDER_ONLY
+WinDivertARM64.sys,,,0x00000040 ; COPYFLG_OVERWRITE_OLDER_ONLY
 
 [WinDivertCalloutDriver.Service]
 DisplayName = %ServiceName%
@@ -33,7 +33,7 @@ Description = %ServiceDesc%
 ServiceType = 1  ; SERVICE_KERNEL_DRIVER
 StartType = 0    ; SERVICE_BOOT_START
 ErrorControl = 1 ; SERVICE_ERROR_NORMAL
-ServiceBinary = %12%\WinDivert64.sys
+ServiceBinary = %12%\WinDivertARM64.sys
 
 [Strings]
 Basil = "Basil"

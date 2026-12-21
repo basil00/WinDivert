@@ -51,7 +51,7 @@ msbuild sys\windivert.vcxproj ^
     /p:platform=ARM64 ^
     /p:SignMode=Off ^
     /p:OutDir=..\install\MSVC\arm64\ ^
-    /p:AssemblyName=WinDivert64
+    /p:AssemblyName=WinDivertARM64
 
 msbuild dll\windivert.vcxproj ^
     /p:Configuration=Release ^

@@ -72,7 +72,7 @@
 <p>
 WinDivert is a powerful user-mode 
 capture/sniffing/modification/blocking/re-injection package for
-Windows 7, Windows 8 and Windows 10.
+Windows 10 version 1709 or later, including Windows 11.
 WinDivert can be used to implement user-mode packet filters, packet sniffers,
 firewalls, NAT, VPNs, tunneling applications, etc., without the need to
 write kernel-mode code.
@@ -172,15 +172,14 @@ Visual Studio.
 
 <a name="driver_signing"><h3>2.1 Driver Signing</h3></a>
 <p>
-If you built your own 
-<code>WinDivert32.sys</code>/<code>WinDivert64.sys</code> drivers,
-they must be digitally signed before they can be used.
+If you built your own WinDivert drivers, they must be digitally signed
+before they can be used.
 See <a href="http://msdn.microsoft.com/en-us/windows/hardware/gg487317.aspx">Driver Signing Requirements for Windows</a>
 for more information.
 </p>
 <p>
-Note that the pre-built <code>WinDivert32.sys</code>/<code>WinDivert64.sys</code>
-drivers from the official WinDivert distribution are already digitally signed.
+The pre-built drivers from the official WinDivert distribution are already
+digitally signed.
 </p>
 
 <hr>
@@ -245,20 +244,17 @@ ARM64
 ARM64 Windows only
 </td>
 <td>
-<code>WinDivert.dll</code> (ARM64 version) and <code>WinDivert64.sys</code>
-    (ARM64 version)
+<code>WinDivert.dll</code> (ARM64 version) and <code>WinDivertARM64.sys</code>
 </td>
 </tr>
 </table>
 </center>
 <p>
-Note that the ARM64 version of the driver is also named
-<code>WinDivert64.sys</code>.
-On ARM64 Windows, 32-bit and 64-bit (x64) applications run under emulation,
-but the driver must be native.
-Such applications therefore require the ARM64 version of
-<code>WinDivert64.sys</code>, together with the 32-bit or 64-bit version of
-<code>WinDivert.dll</code>.
+The DLL selects the driver for the native Windows architecture using
+<code>IsWow64Process2()</code>, available from Windows 10 version 1709.
+On ARM64 Windows, emulated x86 and x64 applications use the DLL matching
+their process architecture and require <code>WinDivertARM64.sys</code>
+alongside that DLL.
 </p>
 <p>
 The WinDivert driver is automatically (and silently) installed on demand
@@ -271,7 +267,8 @@ The calling application must have Administrator privileges.
 <a name="uninstalling"><h2>4. Uninstalling</h2></a>
 <p>
 To uninstall, simply delete the <code>WinDivert.dll</code>,
-<code>WinDivert32.sys</code>, and <code>WinDivert64.sys</code> files.
+<code>WinDivert32.sys</code>, <code>WinDivert64.sys</code>, and
+<code>WinDivertARM64.sys</code> files.
 If already running, the WinDivert driver will be automatically
 uninstalled during the next machine reboot.
 The WinDivert driver can also be manually removed by (1) terminating
@@ -905,7 +902,8 @@ Description
 </td>
 <td>
 The driver files
-<code>WinDivert32.sys</code> or <code>WinDivert64.sys</code>
+<code>WinDivert32.sys</code>, <code>WinDivert64.sys</code>, or
+<code>WinDivertARM64.sys</code>
 were not found.
 </td>
 </tr>
@@ -939,8 +937,7 @@ This indicates an invalid packet filter string, layer, priority, or flags.
 577
 </td>
 <td>
-The <code>WinDivert32.sys</code> or <code>WinDivert64.sys</code> driver does not
-have a valid digital signature
+The selected driver does not have a valid digital signature
 (see the <a href="#driver_signing">driver signing requirements</a> above).
 </td>
 </tr>

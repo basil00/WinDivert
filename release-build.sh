@@ -57,7 +57,7 @@ then
     WINDIVERT64_SYS=$3
 fi
 
-WINDIVERTARM64_SYS=install/$TARGET/arm64/WinDivert64.sys
+WINDIVERTARM64_SYS=install/$TARGET/arm64/WinDivertARM64.sys
 if [ $# -ge 4 ]
 then
     WINDIVERTARM64_SYS=$4
@@ -163,12 +163,12 @@ if [ -d "install/$TARGET/arm64" ]
 then
     echo "\tmake $INSTALL/arm64..."
     mkdir -p $INSTALL/arm64
-    echo "\tcopy $INSTALL/arm64/WinDivert64.sys..."
-    cp "$WINDIVERTARM64_SYS" $INSTALL/arm64
+    echo "\tcopy $INSTALL/arm64/WinDivertARM64.sys..."
+    cp "$WINDIVERTARM64_SYS" "$INSTALL/arm64/WinDivertARM64.sys"
     if ! grep "DigiCert High Assurance EV Root" \
-        $INSTALL/arm64/WinDivert64.sys 2>&1 >/dev/null
+        $INSTALL/arm64/WinDivertARM64.sys 2>&1 >/dev/null
     then
-        echo "\t\033[33mWARNING\033[0m: unsigned WinDivert64.sys..."
+        echo "\t\033[33mWARNING\033[0m: unsigned WinDivertARM64.sys..."
     fi
     echo "\tcopy $INSTALL/arm64/WinDivert.lib..."
     cp install/$TARGET/arm64/WinDivert.lib $INSTALL/arm64
