@@ -2629,6 +2629,7 @@ BOOL WinDivertHelperEvalFilter(const char *filter, const VOID *packet,
 
     result = WinDivertExecuteFilter(
         object,
+        obj_len,
         addr->Layer,
         addr->Timestamp,
         addr->Event,

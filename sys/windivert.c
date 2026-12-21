@@ -487,7 +487,7 @@ static BOOL windivert_parse_headers(PNET_BUFFER buffer, BOOL ipv4,
 static BOOL windivert_filter(PNET_BUFFER buffer, WINDIVERT_LAYER layer,
     const VOID *layer_data, LONGLONG timestamp, WINDIVERT_EVENT event,
     BOOL ipv4, BOOL outbound, BOOL loopback, BOOL impostor, BOOL frag_mode,
-    const WINDIVERT_FILTER *filter);
+    const WINDIVERT_FILTER *filter, UINT filter_len);
 static const WINDIVERT_FILTER *windivert_filter_compile(
     const WINDIVERT_FILTER *ioctl_filter, size_t ioctl_filter_len,
     WINDIVERT_LAYER layer);
@@ -3731,6 +3731,7 @@ static void windivert_network_classify(context_t context,
     BOOL impostor, sniff_mode, frag_mode, ok;
     WDFOBJECT object;
     const WINDIVERT_FILTER *filter;
+    UINT16 filter_len;
     LONGLONG timestamp;
     NTSTATUS status;
 
@@ -3790,6 +3791,7 @@ static void windivert_network_classify(context_t context,
     flags = context->flags;
     priority = context->priority;
     filter = context->filter;
+    filter_len = context->filter_len;
     layer = context->layer;
     object = (WDFOBJECT)context->object;
     WdfObjectReference(object);
@@ -3856,7 +3858,7 @@ static void windivert_network_classify(context_t context,
     {
         BOOL match = windivert_filter(buffer_fst, layer, (PVOID)network_data,
             timestamp, /*event=*/WINDIVERT_EVENT_NETWORK_PACKET, ipv4,
-            outbound, loopback, impostor, frag_mode, filter);
+            outbound, loopback, impostor, frag_mode, filter, filter_len);
         if (match)
         {
             break;
@@ -3921,7 +3923,7 @@ static void windivert_network_classify(context_t context,
     {
         BOOL match = windivert_filter(buffer_itr, layer, (PVOID)network_data,
             timestamp, /*event=*/WINDIVERT_EVENT_NETWORK_PACKET, ipv4,
-            outbound, loopback, impostor, frag_mode, filter);
+            outbound, loopback, impostor, frag_mode, filter, filter_len);
         ok = windivert_queue_work(context, (PVOID)buffer_itr,
             NET_BUFFER_DATA_LENGTH(buffer_itr), buffers, /*object=*/NULL, layer,
             (PVOID)network_data, /*event=*/WINDIVERT_EVENT_NETWORK_PACKET,
@@ -4049,6 +4051,7 @@ static void windivert_flow_established_classify(context_t context,
     BOOL match, ok;
     WDFOBJECT object;
     const WINDIVERT_FILTER *filter;
+    UINT16 filter_len;
     LONGLONG timestamp;
     flow_t flow;
     NTSTATUS status;
@@ -4072,6 +4075,7 @@ static void windivert_flow_established_classify(context_t context,
         return;
     }
     filter = context->filter;
+    filter_len = context->filter_len;
     flags = context->flags;
     filter_flags = context->filter_flags;
     callout_id = (ipv4? context->flow_v4_callout_id:
@@ -4087,7 +4091,7 @@ static void windivert_flow_established_classify(context_t context,
     match = windivert_filter(/*buffer=*/NULL, /*layer=*/WINDIVERT_LAYER_FLOW,
         (PVOID)flow_data, timestamp,
         /*event=*/WINDIVERT_EVENT_FLOW_ESTABLISHED, ipv4, outbound, loopback,
-        /*impostor=*/FALSE, /*frag_mode=*/FALSE, filter);
+        /*impostor=*/FALSE, /*frag_mode=*/FALSE, filter, filter_len);
     if (match)
     {
         ok = windivert_queue_work(context, /*packet=*/NULL, /*packet_len=*/0,
@@ -4175,6 +4179,7 @@ static void windivert_flow_delete_notify(UINT16 layer_id, UINT32 callout_id,
     WDFOBJECT object;
     context_t context;
     const WINDIVERT_FILTER *filter;
+    UINT16 filter_len;
     LONGLONG timestamp;
     flow_t flow;
 
@@ -4205,13 +4210,14 @@ static void windivert_flow_delete_notify(UINT16 layer_id, UINT32 callout_id,
         goto windivert_flow_delete_notify_exit;
     }
     filter = context->filter;
+    filter_len = context->filter_len;
     flags = context->flags;
     KeReleaseInStackQueuedSpinLock(&lock_handle);
 
     match = windivert_filter(/*buffer=*/NULL, /*layer=*/WINDIVERT_LAYER_FLOW,
         (PVOID)&flow->data, timestamp, /*event=*/WINDIVERT_EVENT_FLOW_DELETED,
         !flow->ipv6, flow->outbound, flow->loopback, /*impostor=*/FALSE,
-        /*frag_mode=*/FALSE, filter);
+        /*frag_mode=*/FALSE, filter, filter_len);
     if (match)
     {
         (VOID)windivert_queue_work(context, /*packet=*/NULL, /*packet_len=*/0,
@@ -4778,6 +4784,7 @@ static void windivert_socket_classify(context_t context,
     BOOL match, ok;
     WDFOBJECT object;
     const WINDIVERT_FILTER *filter;
+    UINT16 filter_len;
     LONGLONG timestamp;
 
     // Get the timestamp.
@@ -4796,6 +4803,7 @@ static void windivert_socket_classify(context_t context,
         return;
     }
     filter = context->filter;
+    filter_len = context->filter_len;
     flags = context->flags;
     object = (WDFOBJECT)context->object;
     WdfObjectReference(object);
@@ -4803,7 +4811,7 @@ static void windivert_socket_classify(context_t context,
 
     match = windivert_filter(/*buffer=*/NULL, /*layer=*/WINDIVERT_LAYER_SOCKET,
         (PVOID)socket_data, timestamp, event, ipv4, outbound, loopback,
-        /*impostor=*/FALSE, /*frag_mode=*/FALSE, filter);
+        /*impostor=*/FALSE, /*frag_mode=*/FALSE, filter, filter_len);
     if (match)
     {
         ok = windivert_queue_work(context, /*packet=*/NULL, /*packet_len=*/0,
@@ -5818,7 +5826,7 @@ static WINDIVERT_INLINE BOOL windivert_parse_headers(PNET_BUFFER buffer,
 static BOOL windivert_filter(PNET_BUFFER buffer, WINDIVERT_LAYER layer,
     const VOID *layer_data, LONGLONG timestamp, WINDIVERT_EVENT event,
     BOOL ipv4, BOOL outbound, BOOL loopback, BOOL impostor, BOOL frag_mode,
-    const WINDIVERT_FILTER *filter)
+    const WINDIVERT_FILTER *filter, UINT filter_len)
 {
     PWINDIVERT_IPHDR ip_header = NULL;
     PWINDIVERT_IPV6HDR ipv6_header = NULL;
@@ -5867,6 +5875,7 @@ static BOOL windivert_filter(PNET_BUFFER buffer, WINDIVERT_LAYER layer,
 
     result = WinDivertExecuteFilter(
         filter,
+        filter_len,
         layer,
         timestamp,
         event,
@@ -5926,34 +5935,37 @@ static const WINDIVERT_FILTER *windivert_filter_compile(
         goto windivert_filter_compile_error;
     }
  
+    // Validate the private copy of the caller's filter.
+    RtlCopyMemory(filter, ioctl_filter, ioctl_filter_len);
+
     for (i = 0; i < length; i++)
     {
-        if (ioctl_filter[i].field > WINDIVERT_FILTER_FIELD_MAX ||
-            ioctl_filter[i].test > WINDIVERT_FILTER_TEST_MAX)
+        if (filter[i].field > WINDIVERT_FILTER_FIELD_MAX ||
+            filter[i].test > WINDIVERT_FILTER_TEST_MAX)
         {
             goto windivert_filter_compile_error;
         }
-        switch (ioctl_filter[i].success)
+        switch (filter[i].success)
         {
             case WINDIVERT_FILTER_RESULT_ACCEPT:
             case WINDIVERT_FILTER_RESULT_REJECT:
                 break;
             default:
-                if (ioctl_filter[i].success <= i ||
-                    ioctl_filter[i].success >= length)
+                if (filter[i].success <= i ||
+                    filter[i].success >= length)
                 {
                     goto windivert_filter_compile_error;
                 }
                 break;
         }
-        switch (ioctl_filter[i].failure)
+        switch (filter[i].failure)
         {
             case WINDIVERT_FILTER_RESULT_ACCEPT:
             case WINDIVERT_FILTER_RESULT_REJECT:
                 break;
             default:
-                if (ioctl_filter[i].failure <= i ||
-                    ioctl_filter[i].failure >= length)
+                if (filter[i].failure <= i ||
+                    filter[i].failure >= length)
                 {
                     goto windivert_filter_compile_error;
                 }
@@ -5961,7 +5973,7 @@ static const WINDIVERT_FILTER *windivert_filter_compile(
         }
 
         // Enforce layers:
-        if (!WinDivertValidateField(layer, ioctl_filter[i].field))
+        if (!WinDivertValidateField(layer, filter[i].field))
         {
             goto windivert_filter_compile_error;
         }
@@ -5970,7 +5982,7 @@ static const WINDIVERT_FILTER *windivert_filter_compile(
         neg_lb = neg_ub = 0;
         lb[0] = lb[1] = lb[2] = lb[3] = 0;
         ub[0] = ub[1] = ub[2] = ub[3] = 0;
-        switch (ioctl_filter[i].field)
+        switch (filter[i].field)
         {
             case WINDIVERT_FILTER_FIELD_PACKET:
             case WINDIVERT_FILTER_FIELD_PACKET16:
@@ -5982,8 +5994,8 @@ static const WINDIVERT_FILTER *windivert_filter_compile(
             case WINDIVERT_FILTER_FIELD_UDP_PAYLOAD16:
             case WINDIVERT_FILTER_FIELD_UDP_PAYLOAD32:
             {
-                INT idx = (INT)ioctl_filter[i].arg[1];
-                if (ioctl_filter[i].neg)
+                INT idx = (INT)filter[i].arg[1];
+                if (filter[i].neg)
                 {
                     goto windivert_filter_compile_error;
                 }
@@ -5991,13 +6003,13 @@ static const WINDIVERT_FILTER *windivert_filter_compile(
                 {
                     goto windivert_filter_compile_error;
                 }
-                lb[1] = ub[1] = ioctl_filter[i].arg[1];
+                lb[1] = ub[1] = filter[i].arg[1];
                 break;
             }
             default:
                 break;
         }
-        switch (ioctl_filter[i].field)
+        switch (filter[i].field)
         {
             case WINDIVERT_FILTER_FIELD_ZERO:
             case WINDIVERT_FILTER_FIELD_INBOUND:
@@ -6027,7 +6039,7 @@ static const WINDIVERT_FILTER *windivert_filter_compile(
                 lb[0] = ub[0] = WINDIVERT_PRIORITY_MAX;
                 break;
             case WINDIVERT_FILTER_FIELD_EVENT:
-                event = (WINDIVERT_EVENT)ioctl_filter[i].arg[0];
+                event = (WINDIVERT_EVENT)filter[i].arg[0];
                 switch (layer)
                 {
                     case WINDIVERT_LAYER_NETWORK:
@@ -6147,14 +6159,14 @@ static const WINDIVERT_FILTER *windivert_filter_compile(
                 ub[0] = 0xFFFFFFFF;
                 break;
         }
-        neg = (ioctl_filter[i].neg? TRUE: FALSE);
-        result = WinDivertCompare128(neg, ioctl_filter[i].arg, neg_lb,
+        neg = (filter[i].neg? TRUE: FALSE);
+        result = WinDivertCompare128(neg, filter[i].arg, neg_lb,
             lb, /*big=*/TRUE);
         if (result < 0)
         {
             goto windivert_filter_compile_error;
         }
-        result = WinDivertCompare128(neg, ioctl_filter[i].arg, neg_ub,
+        result = WinDivertCompare128(neg, filter[i].arg, neg_ub,
             ub, /*big=*/TRUE);
         if (result > 0)
         {
@@ -6163,21 +6175,11 @@ static const WINDIVERT_FILTER *windivert_filter_compile(
 
         // Disallow negative zero:
         if (neg &&
-                ioctl_filter[i].arg[0] == 0 && ioctl_filter[i].arg[1] == 0 &&
-                ioctl_filter[i].arg[2] == 0 && ioctl_filter[i].arg[3] == 0)
+                filter[i].arg[0] == 0 && filter[i].arg[1] == 0 &&
+                filter[i].arg[2] == 0 && filter[i].arg[3] == 0)
         {
             goto windivert_filter_compile_error;
         }
-
-        filter[i].field   = ioctl_filter[i].field;
-        filter[i].test    = ioctl_filter[i].test;
-        filter[i].success = ioctl_filter[i].success;
-        filter[i].failure = ioctl_filter[i].failure;
-        filter[i].neg     = ioctl_filter[i].neg;
-        filter[i].arg[0]  = ioctl_filter[i].arg[0];
-        filter[i].arg[1]  = ioctl_filter[i].arg[1];
-        filter[i].arg[2]  = ioctl_filter[i].arg[2];
-        filter[i].arg[3]  = ioctl_filter[i].arg[3];
     }
     
     return filter;
@@ -6350,6 +6352,7 @@ static void windivert_reflect_event_notify(context_t context,
     PLIST_ENTRY entry;
     context_t waiter;
     const WINDIVERT_FILTER *filter;
+    UINT16 filter_len;
     PVOID packet = NULL, process;
     ULONG packet_len = 0;
     UINT64 flags;
@@ -6366,13 +6369,14 @@ static void windivert_reflect_event_notify(context_t context,
         entry = entry->Flink;
         KeAcquireInStackQueuedSpinLock(&waiter->lock, &lock_handle);
         filter = waiter->filter;
+        filter_len = waiter->filter_len;
         flags  = waiter->flags;
         KeReleaseInStackQueuedSpinLock(&lock_handle);
         match = windivert_filter(/*buffer=*/NULL,
             /*layer=*/WINDIVERT_LAYER_REFLECT, (PVOID)&context->reflect.data,
             timestamp, event, /*ipv4=*/TRUE, /*outbound=*/FALSE,
             /*loopback=*/FALSE, /*impostor=*/FALSE, /*frag_mode=*/FALSE,
-            filter);
+            filter, filter_len);
         if (!match)
         {
             continue;
@@ -6400,6 +6404,7 @@ static void windivert_reflect_established_notify(context_t context,
     BOOL match, ok;
     context_t waiter;
     const WINDIVERT_FILTER *filter;
+    UINT16 filter_len;
     PVOID packet, process;
     ULONG packet_len;
     UINT64 flags;
@@ -6411,6 +6416,7 @@ static void windivert_reflect_established_notify(context_t context,
         return;
     }
     filter = context->filter;
+    filter_len = context->filter_len;
     flags = context->flags;
     KeReleaseInStackQueuedSpinLock(&lock_handle);
 
@@ -6423,7 +6429,7 @@ static void windivert_reflect_established_notify(context_t context,
             /*layer=*/WINDIVERT_LAYER_REFLECT, (PVOID)&waiter->reflect.data,
             timestamp, /*event=*/WINDIVERT_EVENT_REFLECT_OPEN, /*ipv4=*/TRUE,
             /*outbound=*/FALSE, /*loopback=*/FALSE, /*impostor=*/FALSE,
-            /*frag_mode=*/FALSE, filter);
+            /*frag_mode=*/FALSE, filter, filter_len);
         if (!match)
         {
             continue;

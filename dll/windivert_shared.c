@@ -973,6 +973,7 @@ static int WinDivertCompare128(BOOL neg_a, const UINT32 *a, BOOL neg_b,
  */
 static WINDIVERT_INLINE int WinDivertExecuteFilter(
     const WINDIVERT_FILTER *filter,
+    UINT filter_len,
     WINDIVERT_LAYER layer,
     LONGLONG timestamp,
     WINDIVERT_EVENT event,
@@ -1014,7 +1015,8 @@ static WINDIVERT_INLINE int WinDivertExecuteFilter(
         int cmp;
         UINT32 val[4];
 
-        if (!WinDivertValidateField(layer, filter[ip].field))
+        if (ip >= filter_len ||
+            !WinDivertValidateField(layer, filter[ip].field))
         {
             return -1;
         }
