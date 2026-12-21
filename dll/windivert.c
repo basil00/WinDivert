@@ -40,6 +40,7 @@
 #include <windows.h>
 #include <winioctl.h>
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -89,10 +90,16 @@ static UINT32 WinDivertDivTen128(UINT32 *a);
 
 #define IPPROTO_MH      135
 
-#ifdef _MSC_VER
+/*
+ * WinDivert.dll does not link against the C runtime.  MSVC and clang emit
+ * calls to memcpy() and memset(), so define them here.
+ */
+#if defined(_MSC_VER) || defined(__clang__)
 
+#ifdef _MSC_VER
 #pragma intrinsic(memcpy)
 #pragma function(memcpy)
+#endif
 void *memcpy(void *dst, const void *src, size_t n)
 {
     size_t i;
@@ -101,8 +108,10 @@ void *memcpy(void *dst, const void *src, size_t n)
     return dst;
 }
 
+#ifdef _MSC_VER
 #pragma intrinsic(memset)
 #pragma function(memset)
+#endif
 void *memset(void *dst, int c, size_t n)
 {
     size_t i;
@@ -110,6 +119,10 @@ void *memset(void *dst, int c, size_t n)
         ((UINT8 *)dst)[i] = (UINT8)c;
     return dst;
 }
+
+#endif      /* defined(_MSC_VER) || defined(__clang__) */
+
+#ifdef _MSC_VER
 
 #define WINDIVERT_INLINE    __forceinline
 
