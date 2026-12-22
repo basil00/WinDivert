@@ -118,7 +118,8 @@ typedef struct
     UINT8 Reserved;
     UINT16 FragOff0;
     UINT32 Id;
-} WINDIVERT_IPV6FRAGHDR, *PWINDIVERT_IPV6FRAGHDR;
+} WINDIVERT_IPV6FRAGHDR;
+typedef WINDIVERT_IPV6FRAGHDR WINDIVERT_UNALIGNED *PWINDIVERT_UNALIGNED_IPV6FRAGHDR;
 #define WINDIVERT_IPV6FRAGHDR_GET_FRAGOFF(hdr)                          \
     (((hdr)->FragOff0) & 0xF8FF)
 #define WINDIVERT_IPV6FRAGHDR_GET_MF(hdr)                               \
@@ -136,7 +137,8 @@ typedef struct
     UINT8  Zero;
     UINT8  Protocol;
     UINT16 Length;
-} WINDIVERT_PSEUDOHDR, *PWINDIVERT_PSEUDOHDR;
+} WINDIVERT_PSEUDOHDR;
+typedef WINDIVERT_PSEUDOHDR WINDIVERT_UNALIGNED *PWINDIVERT_UNALIGNED_PSEUDOHDR;
 
 typedef struct
 {
@@ -145,7 +147,8 @@ typedef struct
     UINT32 Length;
     UINT32 Zero:24;
     UINT32 NextHdr:8;
-} WINDIVERT_PSEUDOV6HDR, *PWINDIVERT_PSEUDOV6HDR;
+} WINDIVERT_PSEUDOV6HDR;
+typedef WINDIVERT_PSEUDOV6HDR WINDIVERT_UNALIGNED *PWINDIVERT_UNALIGNED_PSEUDOV6HDR;
 
 /*
  * Packet info.
@@ -161,12 +164,12 @@ typedef struct
     UINT32 Truncated:1;
     UINT32 Extended:1;
     UINT32 Reserved1:6;
-    PWINDIVERT_IPHDR IPHeader;
-    PWINDIVERT_IPV6HDR IPv6Header;
-    PWINDIVERT_ICMPHDR ICMPHeader;
-    PWINDIVERT_ICMPV6HDR ICMPv6Header;
-    PWINDIVERT_TCPHDR TCPHeader;
-    PWINDIVERT_UDPHDR UDPHeader;
+    PWINDIVERT_UNALIGNED_IPHDR IPHeader;
+    PWINDIVERT_UNALIGNED_IPV6HDR IPv6Header;
+    PWINDIVERT_UNALIGNED_ICMPHDR ICMPHeader;
+    PWINDIVERT_UNALIGNED_ICMPV6HDR ICMPv6Header;
+    PWINDIVERT_UNALIGNED_TCPHDR TCPHeader;
+    PWINDIVERT_UNALIGNED_UDPHDR UDPHeader;
     UINT8 *Payload;
 } WINDIVERT_PACKET, *PWINDIVERT_PACKET;
 
@@ -184,11 +187,11 @@ typedef struct
 /*
  * Prototypes.
  */
-static UINT16 WinDivertInitPseudoHeader(PWINDIVERT_IPHDR ip_header,
-    PWINDIVERT_IPV6HDR ipv6_header, UINT8 protocol, UINT len,
+static UINT16 WinDivertInitPseudoHeader(PWINDIVERT_UNALIGNED_IPHDR ip_header,
+    PWINDIVERT_UNALIGNED_IPV6HDR ipv6_header, UINT8 protocol, UINT len,
     void *pseudo_header);
 static UINT16 WinDivertCalcChecksum(PVOID pseudo_header,
-    UINT16 pseudo_header_len, PVOID data, UINT len);
+    UINT16 pseudo_header_len, const void WINDIVERT_UNALIGNED *data, UINT len);
 
 /*
  * Put a char into a stream.
@@ -363,13 +366,13 @@ static void WinDivertSerializeFilter(PWINDIVERT_STREAM stream,
 static BOOL WinDivertHelperParsePacketEx(const VOID *pPacket, UINT packetLen,
     PWINDIVERT_PACKET pInfo)
 {
-    PWINDIVERT_IPHDR ip_header = NULL;
-    PWINDIVERT_IPV6HDR ipv6_header = NULL;
-    PWINDIVERT_ICMPHDR icmp_header = NULL;
-    PWINDIVERT_ICMPV6HDR icmpv6_header = NULL;
-    PWINDIVERT_TCPHDR tcp_header = NULL;
-    PWINDIVERT_UDPHDR udp_header = NULL;
-    PWINDIVERT_IPV6FRAGHDR frag_header;
+    PWINDIVERT_UNALIGNED_IPHDR ip_header = NULL;
+    PWINDIVERT_UNALIGNED_IPV6HDR ipv6_header = NULL;
+    PWINDIVERT_UNALIGNED_ICMPHDR icmp_header = NULL;
+    PWINDIVERT_UNALIGNED_ICMPV6HDR icmpv6_header = NULL;
+    PWINDIVERT_UNALIGNED_TCPHDR tcp_header = NULL;
+    PWINDIVERT_UNALIGNED_UDPHDR udp_header = NULL;
+    PWINDIVERT_UNALIGNED_IPV6FRAGHDR frag_header;
     UINT8 protocol = 0;
     UINT8 *data = NULL;
     UINT packet_len, total_len, header_len, data_len = 0, frag_off = 0;
@@ -382,7 +385,7 @@ static BOOL WinDivertHelperParsePacketEx(const VOID *pPacket, UINT packetLen,
     data = (UINT8 *)pPacket;
     data_len = packetLen;
 
-    ip_header = (PWINDIVERT_IPHDR)data;
+    ip_header = (PWINDIVERT_UNALIGNED_IPHDR)data;
     switch (ip_header->Version)
     {
         case 4:
@@ -408,7 +411,7 @@ static BOOL WinDivertHelperParsePacketEx(const VOID *pPacket, UINT packetLen,
 
         case 6:
             ip_header   = NULL;
-            ipv6_header = (PWINDIVERT_IPV6HDR)data;
+            ipv6_header = (PWINDIVERT_UNALIGNED_IPV6HDR)data;
             if (packetLen < sizeof(WINDIVERT_IPV6HDR))
             {
                 return FALSE;
@@ -438,7 +441,7 @@ static BOOL WinDivertHelperParsePacketEx(const VOID *pPacket, UINT packetLen,
                             is_ext_header = FALSE;
                             break;
                         }
-                        frag_header = (PWINDIVERT_IPV6FRAGHDR)data;
+                        frag_header = (PWINDIVERT_UNALIGNED_IPV6FRAGHDR)data;
                         frag_off    = ntohs(
                             WINDIVERT_IPV6FRAGHDR_GET_FRAGOFF(frag_header));
                         MF          = WINDIVERT_IPV6FRAGHDR_GET_MF(frag_header);
@@ -480,7 +483,7 @@ static BOOL WinDivertHelperParsePacketEx(const VOID *pPacket, UINT packetLen,
     switch (protocol)
     {
         case IPPROTO_TCP:
-            tcp_header = (PWINDIVERT_TCPHDR)data;
+            tcp_header = (PWINDIVERT_UNALIGNED_TCPHDR)data;
             if (data_len < sizeof(WINDIVERT_TCPHDR) ||
                 tcp_header->HdrLength < 5)
             {
@@ -500,7 +503,7 @@ static BOOL WinDivertHelperParsePacketEx(const VOID *pPacket, UINT packetLen,
             {
                 goto WinDivertHelperParsePacketExit;
             }
-            udp_header = (PWINDIVERT_UDPHDR)data;
+            udp_header = (PWINDIVERT_UNALIGNED_UDPHDR)data;
             header_len = sizeof(WINDIVERT_UDPHDR);
             break;
 
@@ -510,7 +513,7 @@ static BOOL WinDivertHelperParsePacketEx(const VOID *pPacket, UINT packetLen,
             {
                 goto WinDivertHelperParsePacketExit;
             }
-            icmp_header = (PWINDIVERT_ICMPHDR)data;
+            icmp_header = (PWINDIVERT_UNALIGNED_ICMPHDR)data;
             header_len  = sizeof(WINDIVERT_ICMPHDR);
             break;
 
@@ -520,7 +523,7 @@ static BOOL WinDivertHelperParsePacketEx(const VOID *pPacket, UINT packetLen,
             {
                 goto WinDivertHelperParsePacketExit;
             }
-            icmpv6_header = (PWINDIVERT_ICMPV6HDR)data;
+            icmpv6_header = (PWINDIVERT_UNALIGNED_ICMPV6HDR)data;
             header_len    = sizeof(WINDIVERT_ICMPV6HDR);
             break;
 
@@ -564,12 +567,12 @@ BOOL WinDivertHelperCalcChecksums(PVOID pPacket, UINT packetLen,
     UINT8 pseudo_header[
         MAX(sizeof(WINDIVERT_PSEUDOHDR), sizeof(WINDIVERT_PSEUDOV6HDR))];
     UINT16 pseudo_header_len;
-    PWINDIVERT_IPHDR ip_header;
-    PWINDIVERT_IPV6HDR ipv6_header;
-    PWINDIVERT_ICMPHDR icmp_header;
-    PWINDIVERT_ICMPV6HDR icmpv6_header;
-    PWINDIVERT_TCPHDR tcp_header;
-    PWINDIVERT_UDPHDR udp_header;
+    PWINDIVERT_UNALIGNED_IPHDR ip_header;
+    PWINDIVERT_UNALIGNED_IPV6HDR ipv6_header;
+    PWINDIVERT_UNALIGNED_ICMPHDR icmp_header;
+    PWINDIVERT_UNALIGNED_ICMPV6HDR icmpv6_header;
+    PWINDIVERT_UNALIGNED_TCPHDR tcp_header;
+    PWINDIVERT_UNALIGNED_UDPHDR udp_header;
     WINDIVERT_PACKET info;
     UINT payload_len, checksum_len;
     BOOL truncated;
@@ -693,14 +696,14 @@ BOOL WinDivertHelperCalcChecksums(PVOID pPacket, UINT packetLen,
 /*
  * Initialize the IP/IPv6 pseudo header.
  */
-static UINT16 WinDivertInitPseudoHeader(PWINDIVERT_IPHDR ip_header,
-    PWINDIVERT_IPV6HDR ipv6_header, UINT8 protocol, UINT len,
+static UINT16 WinDivertInitPseudoHeader(PWINDIVERT_UNALIGNED_IPHDR ip_header,
+    PWINDIVERT_UNALIGNED_IPV6HDR ipv6_header, UINT8 protocol, UINT len,
     void *pseudo_header)
 {
     if (ip_header != NULL)
     {
-        PWINDIVERT_PSEUDOHDR pseudo_header_v4 =
-            (PWINDIVERT_PSEUDOHDR)pseudo_header;
+        PWINDIVERT_UNALIGNED_PSEUDOHDR pseudo_header_v4 =
+            (PWINDIVERT_UNALIGNED_PSEUDOHDR)pseudo_header;
         pseudo_header_v4->SrcAddr  = ip_header->SrcAddr;
         pseudo_header_v4->DstAddr  = ip_header->DstAddr;
         pseudo_header_v4->Zero     = 0;
@@ -710,11 +713,13 @@ static UINT16 WinDivertInitPseudoHeader(PWINDIVERT_IPHDR ip_header,
     }
     else
     {
-        PWINDIVERT_PSEUDOV6HDR pseudo_header_v6 =
-            (PWINDIVERT_PSEUDOV6HDR)pseudo_header;
-        memcpy(pseudo_header_v6->SrcAddr, ipv6_header->SrcAddr,
+        PWINDIVERT_UNALIGNED_PSEUDOV6HDR pseudo_header_v6 =
+            (PWINDIVERT_UNALIGNED_PSEUDOV6HDR)pseudo_header;
+        memcpy((void *)pseudo_header_v6->SrcAddr,
+            (const void *)ipv6_header->SrcAddr,
             sizeof(pseudo_header_v6->SrcAddr));
-        memcpy(pseudo_header_v6->DstAddr, ipv6_header->DstAddr,
+        memcpy((void *)pseudo_header_v6->DstAddr,
+            (const void *)ipv6_header->DstAddr,
             sizeof(pseudo_header_v6->DstAddr));
         pseudo_header_v6->Length  = htonl((UINT32)len);
         pseudo_header_v6->NextHdr = protocol;
@@ -727,9 +732,10 @@ static UINT16 WinDivertInitPseudoHeader(PWINDIVERT_IPHDR ip_header,
  * Generic checksum computation.
  */
 static UINT16 WinDivertCalcChecksum(PVOID pseudo_header,
-    UINT16 pseudo_header_len, PVOID data, UINT len)
+    UINT16 pseudo_header_len, const void WINDIVERT_UNALIGNED *data, UINT len)
 {
-    register const UINT16 *data16 = (const UINT16 *)pseudo_header;
+    register const UINT16 WINDIVERT_UNALIGNED *data16 =
+        (const UINT16 WINDIVERT_UNALIGNED *)pseudo_header;
     register size_t len16 = pseudo_header_len >> 1;
     register UINT32 sum = 0;
     size_t i;
@@ -741,7 +747,7 @@ static UINT16 WinDivertCalcChecksum(PVOID pseudo_header,
     }
 
     // Main data:
-    data16 = (const UINT16 *)data;
+    data16 = (const UINT16 WINDIVERT_UNALIGNED *)data;
     len16 = len >> 1;
     for (i = 0; i < len16; i++)
     {
@@ -765,15 +771,15 @@ static UINT16 WinDivertCalcChecksum(PVOID pseudo_header,
  */
 BOOL WinDivertHelperDecrementTTL(VOID *packet, UINT packetLen)
 {
-    PWINDIVERT_IPHDR ip_header;
-    PWINDIVERT_IPV6HDR ipv6_header;
+    PWINDIVERT_UNALIGNED_IPHDR ip_header;
+    PWINDIVERT_UNALIGNED_IPV6HDR ipv6_header;
 
     if (packet == NULL || packetLen < sizeof(WINDIVERT_IPHDR))
     {
         return FALSE;
     }
 
-    ip_header = (PWINDIVERT_IPHDR)packet;
+    ip_header = (PWINDIVERT_UNALIGNED_IPHDR)packet;
     switch (ip_header->Version)
     {
         case 4:
@@ -799,7 +805,7 @@ BOOL WinDivertHelperDecrementTTL(VOID *packet, UINT packetLen)
             {
                 return FALSE;
             }
-            ipv6_header = (PWINDIVERT_IPV6HDR)packet;
+            ipv6_header = (PWINDIVERT_UNALIGNED_IPV6HDR)packet;
             if (ipv6_header->HopLimit <= 1)
             {
                 return FALSE;
@@ -986,12 +992,12 @@ static WINDIVERT_INLINE int WinDivertExecuteFilter(
     const WINDIVERT_DATA_FLOW *flow_data,
     const WINDIVERT_DATA_SOCKET *socket_data,
     const WINDIVERT_DATA_REFLECT *reflect_data,
-    const WINDIVERT_IPHDR *ip_header,
-    const WINDIVERT_IPV6HDR *ipv6_header,
-    const WINDIVERT_ICMPHDR *icmp_header,
-    const WINDIVERT_ICMPV6HDR *icmpv6_header,
-    const WINDIVERT_TCPHDR *tcp_header,
-    const WINDIVERT_UDPHDR *udp_header,
+    const WINDIVERT_IPHDR WINDIVERT_UNALIGNED *ip_header,
+    const WINDIVERT_IPV6HDR WINDIVERT_UNALIGNED *ipv6_header,
+    const WINDIVERT_ICMPHDR WINDIVERT_UNALIGNED *icmp_header,
+    const WINDIVERT_ICMPV6HDR WINDIVERT_UNALIGNED *icmpv6_header,
+    const WINDIVERT_TCPHDR WINDIVERT_UNALIGNED *tcp_header,
+    const WINDIVERT_UDPHDR WINDIVERT_UNALIGNED *udp_header,
     UINT8 protocol,
     const void *packet,
     UINT packet_len,

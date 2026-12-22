@@ -105,14 +105,16 @@ static UINT64 WinDivertXXH64Avalanche(UINT64 h64)
  * WinDivert packet hash function.
  */
 static UINT64 WinDivertHashPacket(UINT64 seed,
-    const WINDIVERT_IPHDR *ip_header, const WINDIVERT_IPV6HDR *ipv6_header,
-    const WINDIVERT_ICMPHDR *icmp_header,
-    const WINDIVERT_ICMPV6HDR *icmpv6_header,
-    const WINDIVERT_TCPHDR *tcp_header, const WINDIVERT_UDPHDR *udp_header)
+    const WINDIVERT_IPHDR WINDIVERT_UNALIGNED *ip_header,
+    const WINDIVERT_IPV6HDR WINDIVERT_UNALIGNED *ipv6_header,
+    const WINDIVERT_ICMPHDR WINDIVERT_UNALIGNED *icmp_header,
+    const WINDIVERT_ICMPV6HDR WINDIVERT_UNALIGNED *icmpv6_header,
+    const WINDIVERT_TCPHDR WINDIVERT_UNALIGNED *tcp_header,
+    const WINDIVERT_UDPHDR WINDIVERT_UNALIGNED *udp_header)
 {
     UINT64 h64, v1, v2, v3, v4, v[4];
-    const UINT64 *data64;
-    const UINT32 *data32;
+    const UINT64 WINDIVERT_UNALIGNED *data64;
+    const UINT32 WINDIVERT_UNALIGNED *data32;
     UINT i;
     static const UINT64 padding64[] =               // SHA2 IV
     {
@@ -125,16 +127,16 @@ static UINT64 WinDivertHashPacket(UINT64 seed,
     v1 = seed ^ padding64[0];
     if (ip_header != NULL)
     {
-        data64 = (const UINT64 *)ip_header;
+        data64 = (const UINT64 WINDIVERT_UNALIGNED *)ip_header;
         v2 = data64[0] ^ padding64[1];
         v3 = data64[1] ^ padding64[2];
-        data32 = (const UINT32 *)ip_header;
+        data32 = (const UINT32 WINDIVERT_UNALIGNED *)ip_header;
         v4 = (UINT64)data32[4] ^ padding64[3];
         i = 0;
     }
     else if (ipv6_header != NULL)
     {
-        data64 = (const UINT64 *)ipv6_header;
+        data64 = (const UINT64 WINDIVERT_UNALIGNED *)ipv6_header;
         v2 = data64[0] ^ padding64[1];
         v3 = data64[1] ^ padding64[2];
         v4 = data64[2] ^ padding64[3];
@@ -147,10 +149,10 @@ static UINT64 WinDivertHashPacket(UINT64 seed,
 
     if (tcp_header != NULL)
     {
-        data64 = (const UINT64 *)tcp_header;
+        data64 = (const UINT64 WINDIVERT_UNALIGNED *)tcp_header;
         v[i] = data64[0] ^ padding64[i+4]; i++;
         v[i] = data64[1] ^ padding64[i+4]; i++;
-        data32 = (const UINT32 *)tcp_header;
+        data32 = (const UINT32 WINDIVERT_UNALIGNED *)tcp_header;
         if (i <= 3)
         {
             v[i] = (UINT64)data32[4] ^ padding64[i+4]; i++;
@@ -164,17 +166,17 @@ static UINT64 WinDivertHashPacket(UINT64 seed,
     {
         if (udp_header != NULL)
         {
-            data64 = (const UINT64 *)udp_header;
+            data64 = (const UINT64 WINDIVERT_UNALIGNED *)udp_header;
             v[i] = data64[0] ^ padding64[i+4]; i++;
         }
         else if (icmp_header != NULL)
         {
-            data64 = (const UINT64 *)icmp_header;
+            data64 = (const UINT64 WINDIVERT_UNALIGNED *)icmp_header;
             v[i] = data64[0] ^ padding64[i+4]; i++;
         }
         else if (icmpv6_header != NULL)
         {
-            data64 = (const UINT64 *)icmpv6_header;
+            data64 = (const UINT64 WINDIVERT_UNALIGNED *)icmpv6_header;
             v[i] = data64[0] ^ padding64[i+4]; i++;
         }
     }

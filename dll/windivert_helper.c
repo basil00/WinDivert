@@ -485,27 +485,27 @@ BOOL WinDivertHelperParsePacket(const VOID *pPacket, UINT packetLen,
     }
     if (ppIPHeader != NULL)
     {
-        *ppIPHeader = info.IPHeader;
+        *ppIPHeader = (PWINDIVERT_IPHDR)info.IPHeader;
     }
     if (ppIPv6Header != NULL)
     {
-        *ppIPv6Header = info.IPv6Header;
+        *ppIPv6Header = (PWINDIVERT_IPV6HDR)info.IPv6Header;
     }
     if (ppICMPHeader != NULL)
     {
-        *ppICMPHeader = info.ICMPHeader;
+        *ppICMPHeader = (PWINDIVERT_ICMPHDR)info.ICMPHeader;
     }
     if (ppICMPv6Header != NULL)
     {
-        *ppICMPv6Header = info.ICMPv6Header;
+        *ppICMPv6Header = (PWINDIVERT_ICMPV6HDR)info.ICMPv6Header;
     }
     if (ppTCPHeader != NULL)
     {
-        *ppTCPHeader = info.TCPHeader;
+        *ppTCPHeader = (PWINDIVERT_TCPHDR)info.TCPHeader;
     }
     if (ppUDPHeader != NULL)
     {
-        *ppUDPHeader = info.UDPHeader;
+        *ppUDPHeader = (PWINDIVERT_UDPHDR)info.UDPHeader;
     }
     if (ppData != NULL)
     {
@@ -2520,12 +2520,12 @@ BOOL WinDivertHelperEvalFilter(const char *filter, const VOID *packet,
     ERROR err;
     DWORD error;
     WINDIVERT_PACKET info;
-    PWINDIVERT_IPHDR ip_header = NULL;
-    PWINDIVERT_IPV6HDR ipv6_header = NULL;
-    PWINDIVERT_ICMPHDR icmp_header = NULL;
-    PWINDIVERT_ICMPV6HDR icmpv6_header = NULL;
-    PWINDIVERT_TCPHDR tcp_header = NULL;
-    PWINDIVERT_UDPHDR udp_header = NULL;
+    PWINDIVERT_UNALIGNED_IPHDR ip_header = NULL;
+    PWINDIVERT_UNALIGNED_IPV6HDR ipv6_header = NULL;
+    PWINDIVERT_UNALIGNED_ICMPHDR icmp_header = NULL;
+    PWINDIVERT_UNALIGNED_ICMPV6HDR icmpv6_header = NULL;
+    PWINDIVERT_UNALIGNED_TCPHDR tcp_header = NULL;
+    PWINDIVERT_UNALIGNED_UDPHDR udp_header = NULL;
     const WINDIVERT_DATA_NETWORK *network_data = NULL;
     const WINDIVERT_DATA_FLOW *flow_data = NULL;
     const WINDIVERT_DATA_SOCKET *socket_data = NULL;
@@ -4262,21 +4262,15 @@ WinDivertHelperFormatFilterError:
 UINT64 WinDivertHelperHashPacket(const VOID *pPacket, UINT packetLen,
     UINT64 seed)
 {
-    PWINDIVERT_IPHDR ip_header = NULL;
-    PWINDIVERT_IPV6HDR ipv6_header = NULL;
-    PWINDIVERT_ICMPHDR icmp_header = NULL;
-    PWINDIVERT_ICMPV6HDR icmpv6_header = NULL;
-    PWINDIVERT_TCPHDR tcp_header = NULL;
-    PWINDIVERT_UDPHDR udp_header = NULL;
+    WINDIVERT_PACKET info;
 
-    if (!WinDivertHelperParsePacket((PVOID)pPacket, packetLen, &ip_header,
-            &ipv6_header, NULL, &icmp_header, &icmpv6_header, &tcp_header,
-            &udp_header, NULL, NULL, NULL, NULL))
+    if (!WinDivertHelperParsePacketEx(pPacket, packetLen, &info) ||
+            info.Truncated)
     {
         return 0;
     }
-    return WinDivertHashPacket(seed, ip_header, ipv6_header, icmp_header,
-        icmpv6_header, tcp_header, udp_header);
+    return WinDivertHashPacket(seed, info.IPHeader, info.IPv6Header,
+        info.ICMPHeader, info.ICMPv6Header, info.TCPHeader, info.UDPHeader);
 }
 
 /*

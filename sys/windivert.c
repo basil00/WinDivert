@@ -479,11 +479,13 @@ static BOOL windivert_copy_data(PNET_BUFFER buffer, PVOID data, UINT size);
 static BOOL windivert_get_data(PNET_BUFFER buffer, UINT length, UINT min,
     UINT max, INT idx, PVOID data, UINT size);
 static BOOL windivert_parse_headers(PNET_BUFFER buffer, BOOL ipv4,
-    BOOL *fragment_ptr, PWINDIVERT_IPHDR *ip_header_ptr,
-    PWINDIVERT_IPV6HDR *ipv6_header_ptr, PWINDIVERT_ICMPHDR *icmp_header_ptr,
-    PWINDIVERT_ICMPV6HDR *icmpv6_header_ptr, PWINDIVERT_TCPHDR *tcp_header_ptr,
-    PWINDIVERT_UDPHDR *udp_header_ptr, UINT8 *proto_ptr, UINT *header_len_ptr,
-    UINT *payload_len_ptr);
+    BOOL *fragment_ptr, PWINDIVERT_UNALIGNED_IPHDR *ip_header_ptr,
+    PWINDIVERT_UNALIGNED_IPV6HDR *ipv6_header_ptr,
+    PWINDIVERT_UNALIGNED_ICMPHDR *icmp_header_ptr,
+    PWINDIVERT_UNALIGNED_ICMPV6HDR *icmpv6_header_ptr,
+    PWINDIVERT_UNALIGNED_TCPHDR *tcp_header_ptr,
+    PWINDIVERT_UNALIGNED_UDPHDR *udp_header_ptr, UINT8 *proto_ptr,
+    UINT *header_len_ptr, UINT *payload_len_ptr);
 static BOOL windivert_filter(PNET_BUFFER buffer, WINDIVERT_LAYER layer,
     const VOID *layer_data, LONGLONG timestamp, WINDIVERT_EVENT event,
     BOOL ipv4, BOOL outbound, BOOL loopback, BOOL impostor, BOOL frag_mode,
@@ -2605,8 +2607,8 @@ static NTSTATUS windivert_write(context_t context, WDFREQUEST request,
     packet_t packet;
     UINT data_len, packet_len, packet_size, inject_len;
     PWINDIVERT_DATA_NETWORK network_data;
-    PWINDIVERT_IPHDR ip_header;
-    PWINDIVERT_IPV6HDR ipv6_header;
+    PWINDIVERT_UNALIGNED_IPHDR ip_header;
+    PWINDIVERT_UNALIGNED_IPV6HDR ipv6_header;
     UINT8 layer;
     UINT32 priority;
     UINT64 flags, checksums;
@@ -2690,7 +2692,7 @@ windivert_write_too_small_packet:
             DEBUG_ERROR("failed to inject partial packet", status);
             goto windivert_write_hard_error;
         }
-        ip_header = (PWINDIVERT_IPHDR)data;
+        ip_header = (PWINDIVERT_UNALIGNED_IPHDR)data;
         version = ip_header->Version;
         switch (version)
         {
@@ -2706,7 +2708,7 @@ windivert_write_too_small_packet:
                 {
                     goto windivert_write_too_small_packet;
                 }
-                ipv6_header = (PWINDIVERT_IPV6HDR)data;
+                ipv6_header = (PWINDIVERT_UNALIGNED_IPV6HDR)data;
                 packet_len = RtlUshortByteSwap(ipv6_header->Length) +
                     sizeof(WINDIVERT_IPV6HDR);
                 break;
@@ -2757,7 +2759,7 @@ windivert_write_invalid_packet:
         switch (version)
         {
             case 4:
-                ip_header = (PWINDIVERT_IPHDR)data_copy;
+                ip_header = (PWINDIVERT_UNALIGNED_IPHDR)data_copy;
                 if (ip_header->Version != 4 ||
                         packet_len != RtlUshortByteSwap(ip_header->Length))
                 {
@@ -2766,7 +2768,7 @@ windivert_write_invalid_packet:
                 }
                 break;
             case 6:
-                ipv6_header = (PWINDIVERT_IPV6HDR)data_copy;
+                ipv6_header = (PWINDIVERT_UNALIGNED_IPV6HDR)data_copy;
                 if (ipv6_header->Version != 6 ||
                         packet_len != RtlUshortByteSwap(ipv6_header->Length) +
                             sizeof(WINDIVERT_IPV6HDR))
@@ -5296,8 +5298,8 @@ static void NTAPI windivert_inject_complete(VOID *context,
 /*
  * Allow a small burst of PMTU replies per address-pair bucket.
  */
-static BOOL windivert_pmtu_allow(const UINT32 *src, const UINT32 *dst,
-    UINT words)
+static BOOL windivert_pmtu_allow(const UINT32 WINDIVERT_UNALIGNED *src,
+    const UINT32 WINDIVERT_UNALIGNED *dst, UINT words)
 {
     static struct
     {
@@ -5346,10 +5348,10 @@ static void windivert_inject_packet_too_big(packet_t packet)
     };
     static const UINT32 ipv6_unspecified[4] = {0};
     WINDIVERT_PACKET info;
-    PWINDIVERT_IPHDR ip_header, ip_header_2;
-    PWINDIVERT_IPV6HDR ipv6_header, ipv6_header_2;
-    PWINDIVERT_ICMPHDR icmp_header;
-    PWINDIVERT_ICMPV6HDR icmpv6_header;
+    PWINDIVERT_UNALIGNED_IPHDR ip_header, ip_header_2;
+    PWINDIVERT_UNALIGNED_IPV6HDR ipv6_header, ipv6_header_2;
+    PWINDIVERT_UNALIGNED_ICMPHDR icmp_header;
+    PWINDIVERT_UNALIGNED_ICMPV6HDR icmpv6_header;
     packet_t icmp;
     UINT packet_len, copy_len, icmp_len, icmp_size, mtu, min_mtu, i, src, dst;
     BOOL allow;
@@ -5415,9 +5417,9 @@ static void windivert_inject_packet_too_big(packet_t packet)
         // The synthetic reply needs two usable unicast addresses.
         if (((const UINT8 *)ipv6_header->SrcAddr)[0] == /*IPv6 multicast prefix=*/0xFF ||
             ((const UINT8 *)ipv6_header->DstAddr)[0] == /*IPv6 multicast prefix=*/0xFF ||
-            RtlCompareMemory(ipv6_header->SrcAddr, ipv6_unspecified,
+            RtlCompareMemory((const void *)ipv6_header->SrcAddr, ipv6_unspecified,
                 sizeof(ipv6_unspecified)) == sizeof(ipv6_unspecified) ||
-            RtlCompareMemory(ipv6_header->DstAddr, ipv6_unspecified,
+            RtlCompareMemory((const void *)ipv6_header->DstAddr, ipv6_unspecified,
                 sizeof(ipv6_unspecified)) == sizeof(ipv6_unspecified))
         {
             return;
@@ -5487,7 +5489,7 @@ static void windivert_inject_packet_too_big(packet_t packet)
     data = WINDIVERT_PACKET_DATA_PTR(WINDIVERT_DATA_NETWORK, icmp);
     if (ip_header != NULL)
     {
-        ip_header_2 = (PWINDIVERT_IPHDR)data;
+        ip_header_2 = (PWINDIVERT_UNALIGNED_IPHDR)data;
         ip_header_2->Version   = 4;
         ip_header_2->HdrLength = sizeof(WINDIVERT_IPHDR) / sizeof(UINT32);
         ip_header_2->Length    = RtlUshortByteSwap(icmp_len);
@@ -5496,31 +5498,33 @@ static void windivert_inject_packet_too_big(packet_t packet)
         ip_header_2->SrcAddr   = ip_header->DstAddr;
         ip_header_2->DstAddr   = ip_header->SrcAddr;
         WINDIVERT_IPHDR_SET_DF(ip_header_2, 1);
-        icmp_header = (PWINDIVERT_ICMPHDR)(ip_header_2 + 1);
+        icmp_header = (PWINDIVERT_UNALIGNED_ICMPHDR)(ip_header_2 + 1);
         icmp_header->Type      = /*ICMP_UNREACH=*/3;
         icmp_header->Code      = /*ICMP_UNREACH_NEEDFRAG=*/4;
         icmp_header->Body      = ((UINT32)RtlUshortByteSwap(mtu)) << 16;
         data = (UINT8 *)(icmp_header + 1);
-        RtlCopyMemory(data, ip_header, copy_len);
+        RtlCopyMemory(data, (const void *)ip_header, copy_len);
     }
     else
     {
         icmp_len -= sizeof(WINDIVERT_IPV6HDR);
-        ipv6_header_2 = (PWINDIVERT_IPV6HDR)data;
+        ipv6_header_2 = (PWINDIVERT_UNALIGNED_IPV6HDR)data;
         ipv6_header_2->Version  = 6;
         ipv6_header_2->Length   = RtlUshortByteSwap(icmp_len);
         ipv6_header_2->NextHdr  = IPPROTO_ICMPV6;
         ipv6_header_2->HopLimit = /*IPV6_DEFHLIM=*/64;
-        RtlCopyMemory(ipv6_header_2->SrcAddr, ipv6_header->DstAddr,
+        RtlCopyMemory((void *)ipv6_header_2->SrcAddr,
+            (const void *)ipv6_header->DstAddr,
             sizeof(ipv6_header_2->SrcAddr));
-        RtlCopyMemory(ipv6_header_2->DstAddr, ipv6_header->SrcAddr,
+        RtlCopyMemory((void *)ipv6_header_2->DstAddr,
+            (const void *)ipv6_header->SrcAddr,
             sizeof(ipv6_header_2->DstAddr));
-        icmpv6_header = (PWINDIVERT_ICMPV6HDR)(ipv6_header_2 + 1);
+        icmpv6_header = (PWINDIVERT_UNALIGNED_ICMPV6HDR)(ipv6_header_2 + 1);
         icmpv6_header->Type = /*ICMP6_PACKET_TOO_BIG=*/2;
         icmpv6_header->Code = /*unused=*/0;
         icmpv6_header->Body = RtlUlongByteSwap(mtu);
         data = (UINT8 *)(icmpv6_header + 1);
-        RtlCopyMemory(data, ipv6_header, copy_len);
+        RtlCopyMemory(data, (const void *)ipv6_header, copy_len);
     }
 
     status = windivert_inject_packet(icmp);
@@ -5585,20 +5589,22 @@ static BOOL windivert_get_data(PNET_BUFFER buffer, UINT length, UINT min,
  * Parse packet headers.
  */
 static WINDIVERT_INLINE BOOL windivert_parse_headers(PNET_BUFFER buffer,
-    BOOL ipv4, BOOL *fragment_ptr, PWINDIVERT_IPHDR *ip_header_ptr,
-    PWINDIVERT_IPV6HDR *ipv6_header_ptr, PWINDIVERT_ICMPHDR *icmp_header_ptr,
-    PWINDIVERT_ICMPV6HDR *icmpv6_header_ptr, PWINDIVERT_TCPHDR *tcp_header_ptr,
-    PWINDIVERT_UDPHDR *udp_header_ptr, UINT8 *proto_ptr, UINT *header_len_ptr,
-    UINT *payload_len_ptr)
+    BOOL ipv4, BOOL *fragment_ptr, PWINDIVERT_UNALIGNED_IPHDR *ip_header_ptr,
+    PWINDIVERT_UNALIGNED_IPV6HDR *ipv6_header_ptr,
+    PWINDIVERT_UNALIGNED_ICMPHDR *icmp_header_ptr,
+    PWINDIVERT_UNALIGNED_ICMPV6HDR *icmpv6_header_ptr,
+    PWINDIVERT_UNALIGNED_TCPHDR *tcp_header_ptr,
+    PWINDIVERT_UNALIGNED_UDPHDR *udp_header_ptr, UINT8 *proto_ptr,
+    UINT *header_len_ptr, UINT *payload_len_ptr)
 {
     UINT total_len, ip_header_len = 0;
-    PWINDIVERT_IPHDR ip_header = NULL;
-    PWINDIVERT_IPV6HDR ipv6_header = NULL;
-    PWINDIVERT_ICMPHDR icmp_header = NULL;
-    PWINDIVERT_ICMPV6HDR icmpv6_header = NULL;
-    PWINDIVERT_TCPHDR tcp_header = NULL;
-    PWINDIVERT_UDPHDR udp_header = NULL;
-    PWINDIVERT_IPV6FRAGHDR frag_header;
+    PWINDIVERT_UNALIGNED_IPHDR ip_header = NULL;
+    PWINDIVERT_UNALIGNED_IPV6HDR ipv6_header = NULL;
+    PWINDIVERT_UNALIGNED_ICMPHDR icmp_header = NULL;
+    PWINDIVERT_UNALIGNED_ICMPV6HDR icmpv6_header = NULL;
+    PWINDIVERT_UNALIGNED_TCPHDR tcp_header = NULL;
+    PWINDIVERT_UNALIGNED_UDPHDR udp_header = NULL;
+    PWINDIVERT_UNALIGNED_IPV6FRAGHDR frag_header;
     BOOL fragment = FALSE;
     UINT8 protocol = 0;
     UINT16 frag_off = 0;
@@ -5627,7 +5633,7 @@ static WINDIVERT_INLINE BOOL windivert_parse_headers(PNET_BUFFER buffer,
             DEBUG("FILTER: REJECT (packet length too small)");
             return FALSE;
         }
-        ip_header = (PWINDIVERT_IPHDR)NdisGetDataBuffer(buffer,
+        ip_header = (PWINDIVERT_UNALIGNED_IPHDR)NdisGetDataBuffer(buffer,
             sizeof(WINDIVERT_IPHDR), NULL, 1, 0);
         if (ip_header == NULL)
         {
@@ -5656,7 +5662,7 @@ static WINDIVERT_INLINE BOOL windivert_parse_headers(PNET_BUFFER buffer,
             DEBUG("FILTER: REJECT (packet length too small)");
             return FALSE;
         }
-        ipv6_header = (PWINDIVERT_IPV6HDR)NdisGetDataBuffer(buffer,
+        ipv6_header = (PWINDIVERT_UNALIGNED_IPV6HDR)NdisGetDataBuffer(buffer,
             sizeof(WINDIVERT_IPV6HDR), NULL, 1, 0);
         if (ipv6_header == NULL)
         {
@@ -5684,7 +5690,7 @@ static WINDIVERT_INLINE BOOL windivert_parse_headers(PNET_BUFFER buffer,
             switch (protocol)
             {
                 case IPPROTO_FRAGMENT:
-                    frag_header = (PWINDIVERT_IPV6FRAGHDR)
+                    frag_header = (PWINDIVERT_UNALIGNED_IPV6FRAGHDR)
                         NdisGetDataBuffer(buffer, 8, NULL, 1, 0);
                     ext_header = (UINT8 *)frag_header;
                     if (fragment || frag_header == NULL)
@@ -5751,8 +5757,8 @@ static WINDIVERT_INLINE BOOL windivert_parse_headers(PNET_BUFFER buffer,
                 {
                     break;
                 }
-                icmp_header = (PWINDIVERT_ICMPHDR)NdisGetDataBuffer(buffer,
-                    sizeof(WINDIVERT_ICMPHDR), NULL, 1, 0);
+                icmp_header = (PWINDIVERT_UNALIGNED_ICMPHDR)
+                    NdisGetDataBuffer(buffer, sizeof(WINDIVERT_ICMPHDR), NULL, 1, 0);
                 header_len +=
                     (icmp_header == NULL? 0: sizeof(WINDIVERT_ICMPHDR));
                 break;
@@ -5762,15 +5768,15 @@ static WINDIVERT_INLINE BOOL windivert_parse_headers(PNET_BUFFER buffer,
                 {
                     break;
                 }
-                icmpv6_header = (PWINDIVERT_ICMPV6HDR)NdisGetDataBuffer(buffer,
-                    sizeof(WINDIVERT_ICMPV6HDR), NULL, 1, 0);
+                icmpv6_header = (PWINDIVERT_UNALIGNED_ICMPV6HDR)
+                    NdisGetDataBuffer(buffer, sizeof(WINDIVERT_ICMPV6HDR), NULL, 1, 0);
                 header_len +=
                     (icmpv6_header == NULL? 0: sizeof(WINDIVERT_ICMPV6HDR));
                 break;
 
             case IPPROTO_TCP:
-                tcp_header = (PWINDIVERT_TCPHDR)NdisGetDataBuffer(buffer,
-                    sizeof(WINDIVERT_TCPHDR), NULL, 1, 0);
+                tcp_header = (PWINDIVERT_UNALIGNED_TCPHDR)
+                    NdisGetDataBuffer(buffer, sizeof(WINDIVERT_TCPHDR), NULL, 1, 0);
                 if (tcp_header != NULL)
                 {
                     UINT tcp_header_len =
@@ -5788,8 +5794,8 @@ static WINDIVERT_INLINE BOOL windivert_parse_headers(PNET_BUFFER buffer,
                 break;
 
             case IPPROTO_UDP:
-                udp_header = (PWINDIVERT_UDPHDR)NdisGetDataBuffer(buffer,
-                    sizeof(WINDIVERT_UDPHDR), NULL, 1, 0);
+                udp_header = (PWINDIVERT_UNALIGNED_UDPHDR)
+                    NdisGetDataBuffer(buffer, sizeof(WINDIVERT_UDPHDR), NULL, 1, 0);
                 header_len +=
                     (udp_header == NULL? 0: sizeof(WINDIVERT_UDPHDR));
                 break;
@@ -5828,12 +5834,12 @@ static BOOL windivert_filter(PNET_BUFFER buffer, WINDIVERT_LAYER layer,
     BOOL ipv4, BOOL outbound, BOOL loopback, BOOL impostor, BOOL frag_mode,
     const WINDIVERT_FILTER *filter, UINT filter_len)
 {
-    PWINDIVERT_IPHDR ip_header = NULL;
-    PWINDIVERT_IPV6HDR ipv6_header = NULL;
-    PWINDIVERT_ICMPHDR icmp_header = NULL;
-    PWINDIVERT_ICMPV6HDR icmpv6_header = NULL;
-    PWINDIVERT_TCPHDR tcp_header = NULL;
-    PWINDIVERT_UDPHDR udp_header = NULL;
+    PWINDIVERT_UNALIGNED_IPHDR ip_header = NULL;
+    PWINDIVERT_UNALIGNED_IPV6HDR ipv6_header = NULL;
+    PWINDIVERT_UNALIGNED_ICMPHDR icmp_header = NULL;
+    PWINDIVERT_UNALIGNED_ICMPV6HDR icmpv6_header = NULL;
+    PWINDIVERT_UNALIGNED_TCPHDR tcp_header = NULL;
+    PWINDIVERT_UNALIGNED_UDPHDR udp_header = NULL;
     BOOL fragment = FALSE;
     UINT8 protocol = 0;
     UINT header_len = 0, payload_len = 0, total_len = 0;

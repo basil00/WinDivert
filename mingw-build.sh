@@ -46,6 +46,7 @@ fi
 
 for ENV in $ENVS
 do
+    ARM_OPTS=
     if [ $ENV = "i686-w64-mingw32" ]
     then
         CPU=i386
@@ -60,6 +61,7 @@ do
         CPU=arm64
         DRIVER=WinDivertARM64.sys
         MANGLE=
+        ARM_OPTS=-fms-extensions
     fi
     HAVE_SYS=yes
     if [ ! -d install/MSVC/$CPU ]
@@ -69,7 +71,7 @@ do
     fi
     echo "BUILD MINGW-$CPU"
     CC="$ENV-gcc"
-    COPTS="-fno-ident -shared -Wall -Wno-pointer-to-int-cast -Os -Iinclude/ 
+    COPTS="$ARM_OPTS -fno-ident -shared -Wall -Wno-pointer-to-int-cast -Os -Iinclude/
         -Wl,--enable-stdcall-fixup -Wl,--entry=${MANGLE}WinDivertDllEntry"
     CLIBS="-lkernel32 -ladvapi32 $EXTRA_OPTS"
     STRIP="$ENV-strip"
