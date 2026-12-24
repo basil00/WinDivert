@@ -5243,12 +5243,16 @@ static NTSTATUS windivert_inject_packet(packet_t packet)
             (HANDLE)packet);
     }
 
-    if (!NT_SUCCESS(status))
+    if (status != STATUS_SUCCESS)
     {
         DEBUG_ERROR("failed to inject (packet=%p)", status, packet);
         FwpsFreeNetBufferList0(buffers);
         IoFreeMdl(mdl);
         windivert_free_packet(packet);
+        if (NT_SUCCESS(status))
+        {
+            status = STATUS_UNSUCCESSFUL;
+        }
     }
     return status;
 }
